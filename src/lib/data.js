@@ -28,3 +28,13 @@ export const listPeriode = async () => {
   const { data, error } = await supabase.from('tagihan').select('*').order('periode', { ascending: false })
   if (error) throw error; return data
 }
+
+// Saring tagihan berdasarkan status pegawai ('' = semua, 'PNS', 'PPPK'); total dihitung ulang
+export function filterStatus(d, st) {
+  if (!st) return d
+  const groups = d.groups.map((g) => {
+    const members = g.members.filter((m) => m.a.status_pegawai === st)
+    return { ...g, members, total: sum(members, (m) => m.total) }
+  }).filter((g) => g.members.length)
+  return { ...d, groups, total: sum(groups, (g) => g.total) }
+}

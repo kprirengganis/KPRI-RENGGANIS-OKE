@@ -51,3 +51,12 @@ table.rpt{border-collapse:collapse;width:100%}.rpt th,.rpt td{border:1px solid #
   body{background:#fff}.side,.top,.noprint{display:none!important}.main{padding:0}.app{display:block}
   .paper{border:0;margin:0;padding:0;overflow:visible}.pb{break-after:page}
 }
+
+.kopbar{position:relative;display:flex;justify-content:center;align-items:center;min-height:66px}
+.kopbar img{position:absolute;left:6px;top:0;height:64px;width:auto}
+.kopteks{text-align:center;padding:0 80px;line-height:1.25}
+.k1{font:11pt "Britannic Bold","Arial Black",Arial,sans-serif;font-weight:700;letter-spacing:.2px}
+.k2{font:900 14pt "Cooper Std Black","Cooper Black",Georgia,serif}
+.k3{font:700 10pt Arial,sans-serif}
+.kopgaris{border-top:3px solid #000;border-bottom:1px solid #000;height:2px;margin:6px 0 8px}
+.kopbar img,.kopgaris{-webkit-print-color-adjust:exact;print-color-adjust:exact}

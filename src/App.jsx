@@ -18,6 +18,7 @@ export default function App() {
   const [session, setSession] = useState(undefined)
   const [profile, setProfile] = useState(null)
   const [cfg, setCfg] = useState({})
+  const [pesan, setPesan] = useState(null)
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -29,11 +30,11 @@ export default function App() {
 
   const loadProfile = async () => {
     if (!session) { setProfile(null); return }
-    const [{ data: p }, { data: c }] = await Promise.all([
+    const [{ data: p, error: e1 }, { data: c }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle(),
       supabase.from('pengaturan').select('*').eq('id', 1).maybeSingle(),
     ])
-    setProfile(p || { role: 'anggota' }); setCfg(c || {})
+    setPesan(e1 ? e1.message : null); setProfile(p || { role: 'anggota' }); setCfg(c || {})
   }
   useEffect(() => { loadProfile() }, [session])
 
@@ -42,6 +43,7 @@ export default function App() {
   if (session === undefined) return null
   if (!session) return <Login />
   if (!profile) return null
+  if (pesan) return <div className="login"><div className="card"><h1>Gagal membaca profil</h1><p>{pesan}</p><button className="btn" onClick={() => supabase.auth.signOut()}>Keluar</button></div></div>
 
   const admin = profile.role === 'admin'
   const menu = admin

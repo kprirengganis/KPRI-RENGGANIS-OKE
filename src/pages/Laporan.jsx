@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
-import { listPeriode, loadTagihan } from '../lib/data'
+import { listPeriode, loadTagihan, filterStatus } from '../lib/data'
+import Kop from '../Kop'
 import { rp, periodeLabel, tanggalLabel, terbilang } from '../lib/format'
 import { sum, sisaKali } from '../lib/hitung'
 import { Err, Loading } from '../ui'
@@ -14,13 +15,14 @@ const S = (ms, k) => sum(ms, (m) => m.item[k])
 const L = (ms, j, f) => sum(ms.flatMap((m) => m.pinj).filter((p) => p.jenis === j), (p) => p[f])
 const baris = (m) => Array.from({ length: Math.max(1, m.pinj.length) }, (_, i) => ({ m, p: m.pinj[i], first: i === 0 }))
 
-function TagihanKelompok({ d, cfg }) {
+const tag = (m, st) => (!st && m.a.status_pegawai === 'PPPK' ? ' (PPPK)' : '')
+function TagihanKelompok({ d, cfg, st }) {
   const J = ['USP1', 'USP2', 'ISIDENTIL']
   return d.groups.map((g, gi) => {
     const rows = g.members.flatMap(baris)
     return (<div className="paper pb" key={g.k.id}>
       <div style={{ textAlign: 'right' }}><b>NO. {gi + 1}</b></div>
-      <div className="kop"><h3>Form Tagihan Per Kelompok</h3><small>{cfg.nama_koperasi} — {periodeLabel(d.tagihan.periode)}</small></div>
+      <Kop judul={`Form Tagihan Per Kelompok${st ? ' ' + st : ''}`} sub={`Bulan : ${periodeLabel(d.tagihan.periode)}`} />
       <div><b>Kelompok Kerja : {g.k.nama}</b></div>
       <table className="rpt"><thead>
         <tr><th rowSpan={3}>NO.</th><th rowSpan={3}>Nama Anggota</th><th colSpan={4}>SIMPANAN</th><th colSpan={5}>USP I</th><th colSpan={5}>USP II</th><th colSpan={2}>Isidentil</th><th rowSpan={3}>Total</th></tr>
@@ -28,7 +30,7 @@ function TagihanKelompok({ d, cfg }) {
           {[0, 1].map((i) => <React.Fragment key={i}><th rowSpan={2}>Pinjaman</th><th rowSpan={2}>Pokok</th><th rowSpan={2}>Bunga</th><th colSpan={2}>Angsur</th></React.Fragment>)}<th rowSpan={2}>Pokok</th><th rowSpan={2}>Bunga</th></tr>
         <tr>{[0, 1].map((i) => <React.Fragment key={i}><th>X</th><th>Ke</th></React.Fragment>)}</tr></thead>
         <tbody>{rows.map(({ m, p, first }, i) => (<tr key={i}>
-          <td className="c">{first ? g.members.indexOf(m) + 1 : ''}</td><td>{first ? m.a.nama : ''}</td>
+          <td className="c">{first ? g.members.indexOf(m) + 1 : ''}</td><td>{first ? m.a.nama + tag(m, st) : ''}</td>
           {['pokok', 'wajib', 'hari_raya', 'suka'].map((k) => <td key={k} className="n">{first ? rp(m.item[k]) : ''}</td>)}
           {['USP1', 'USP2'].map((j) => p?.jenis === j
             ? <React.Fragment key={j}><td className="n">{rp(p.master.plafon)}</td><td className="n">{rp(p.pokok)}</td><td className="n">{rp(p.bunga)}</td><td className="c">{p.master.tenor}</td><td className="c">{p.ke}</td></React.Fragment>
@@ -42,7 +44,7 @@ function TagihanKelompok({ d, cfg }) {
       <table className="rpt"><thead><tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama Anggota</th><th colSpan={3}>USP I</th><th colSpan={3}>USP II</th><th colSpan={3}>ISIDENTIL</th><th rowSpan={2}>JUMLAH PIUTANG</th></tr>
         <tr>{[0, 1, 2].map((i) => <React.Fragment key={i}><th>Pokok</th><th>Sisa</th><th>Jumlah</th></React.Fragment>)}</tr></thead>
         <tbody>{rows.map(({ m, p, first }, i) => { const jml = p ? p.pokok * sisaKali(p.master, p.ke) : 0
-          return (<tr key={i}><td className="c">{first ? g.members.indexOf(m) + 1 : ''}</td><td>{first ? m.a.nama : ''}</td>
+          return (<tr key={i}><td className="c">{first ? g.members.indexOf(m) + 1 : ''}</td><td>{first ? m.a.nama + tag(m, st) : ''}</td>
             {J.map((j) => p?.jenis === j ? <React.Fragment key={j}><td className="n">{rp(p.pokok)}</td><td className="c">{sisaKali(p.master, p.ke)}</td><td className="n">{rp(jml)}</td></React.Fragment> : <React.Fragment key={j}><td /><td /><td /></React.Fragment>)}
             <td className="n">{p ? rp(jml) : ''}</td></tr>) })}</tbody>
         <tfoot><tr><td colSpan={2} className="c">Jumlah Total :</td>{J.map((j) => { const ps = g.members.flatMap((m) => m.pinj).filter((p) => p.jenis === j)
@@ -53,15 +55,15 @@ function TagihanKelompok({ d, cfg }) {
   })
 }
 
-function RekapTagihan({ d, cfg }) {
+function RekapTagihan({ d, cfg, st }) {
   let no = 0
   return (<div className="paper">
-    <div className="kop"><h3>Rekap Tagihan</h3><small>REKAP SIMPANAN DAN ANGSURAN — BULAN : {periodeLabel(d.tagihan.periode).toUpperCase()}</small></div>
+    <Kop judul={`Rekap Tagihan${st ? ' ' + st : ''}`} sub={`REKAP SIMPANAN DAN ANGSURAN — BULAN : ${periodeLabel(d.tagihan.periode).toUpperCase()}`} />
     <table className="rpt"><thead>
       <tr><th rowSpan={2}>No Urut</th><th rowSpan={2}>No Anggota</th><th rowSpan={2}>Kelompok</th><th rowSpan={2}>Nama Anggota</th><th colSpan={4}>SIMPANAN</th><th colSpan={2}>USP I</th><th colSpan={2}>USP II</th><th colSpan={2}>ISIDENTIL</th><th rowSpan={2}>Jumlah</th><th rowSpan={2}>JUMLAH TOTAL</th></tr>
       <tr><th>Pokok</th><th>Wajib</th><th>Hari Raya</th><th>Suka</th><th>Pokok</th><th>Bunga</th><th>Pokok</th><th>Bunga</th><th>Pokok</th><th>Bunga</th></tr></thead>
       <tbody>{d.groups.flatMap((g) => g.members.map((m, i) => { no++; return (<tr key={m.a.id}>
-        <td className="c">{no}</td><td className="c">{m.a.no_anggota}</td>{i === 0 && <td rowSpan={g.members.length}>{g.k.nama}</td>}<td>{m.a.nama}</td>
+        <td className="c">{no}</td><td className="c">{m.a.no_anggota}</td>{i === 0 && <td rowSpan={g.members.length}>{g.k.nama}</td>}<td>{m.a.nama + tag(m, st)}</td>
         {['pokok', 'wajib', 'hari_raya', 'suka'].map((k) => <td key={k} className="n">{rp(m.item[k])}</td>)}
         {['USP1', 'USP2', 'ISIDENTIL'].flatMap((j) => ['pokok', 'bunga'].map((f) => <td key={j + f} className="n">{rp(sum(m.pinj.filter((p) => p.jenis === j), (p) => p[f]))}</td>))}
         <td className="n">{rp(m.total)}</td>{i === 0 && <td rowSpan={g.members.length} className="n"><b>{rp(g.total)}</b></td>}</tr>) }))}</tbody>
@@ -71,13 +73,13 @@ function RekapTagihan({ d, cfg }) {
     <Terb total={d.total} /><Sg cfg={cfg} tgl={d.tagihan.tanggal_cetak} /></div>)
 }
 
-function RekapCabang({ d, cfg }) {
+function RekapCabang({ d, cfg, st }) {
   const ks = ['pokok', 'wajib', 'hari_raya', 'suka', 'swp', 'kesehatan', 'voucher']
   const head = ['Pokok', 'Wajib', 'Hari Raya', 'Suka', 'SWP', 'Kesehatan', 'Voucher']
   const lo = ['USP1', 'USP2', 'ISIDENTIL']
   const all = d.groups.flatMap((g) => g.members)
   return (<div className="paper">
-    <div className="kop"><h3>Form Tagihan Cabang Dinas</h3><small>REKAP SIMPANAN DAN ANGSURAN — BULAN : {periodeLabel(d.tagihan.periode).toUpperCase()}</small></div>
+    <Kop judul={`Form Tagihan Cabang Dinas${st ? ' ' + st : ''}`} sub={`REKAP SIMPANAN DAN ANGSURAN — BULAN : ${periodeLabel(d.tagihan.periode).toUpperCase()}`} />
     <table className="rpt"><thead>
       <tr><th rowSpan={2}>No Urut</th><th rowSpan={2}>Kode</th><th rowSpan={2}>Kelompok Kerja</th><th rowSpan={2}>Banyak Anggota</th><th colSpan={7}>SIMPANAN</th><th colSpan={2}>USP I</th><th colSpan={2}>USP II</th><th colSpan={2}>ISIDENTIL</th><th rowSpan={2}>Jumlah Total</th></tr>
       <tr>{head.map((h) => <th key={h}>{h}</th>)}{[0, 1, 2].map((i) => <React.Fragment key={i}><th>Pokok</th><th>Bunga</th></React.Fragment>)}</tr></thead>
@@ -92,10 +94,11 @@ function RekapCabang({ d, cfg }) {
 export default function Laporan() {
   const { cfg } = useAuth()
   const [ps, setPs] = useState([]); const [id, setId] = useState(''); const [jenis, setJenis] = useState('kelompok'); const [kertas, setKertas] = useState('A4')
-  const [d, setD] = useState(null); const [err, setErr] = useState(null)
+  const [st, setSt] = useState(''); const [raw, setD] = useState(null); const [err, setErr] = useState(null)
+  const d = raw ? filterStatus(raw, st) : null
   useEffect(() => { listPeriode().then((r) => { setPs(r); if (r[0]) setId(String(r[0].id)) }).catch(setErr) }, [])
   useEffect(() => { if (!id) return; setD(null); loadTagihan(Number(id)).then(setD).catch(setErr) }, [id])
-  const ubahTgl = async (v) => { await supabase.from('tagihan').update({ tanggal_cetak: v }).eq('id', id); setD({ ...d, tagihan: { ...d.tagihan, tanggal_cetak: v } }) }
+  const ubahTgl = async (v) => { await supabase.from('tagihan').update({ tanggal_cetak: v }).eq('id', id); setD({ ...raw, tagihan: { ...raw.tagihan, tanggal_cetak: v } }) }
   const size = kertas === 'F4' ? '330mm 215mm' : 'A4 landscape'
   return (<>
     <style>{`@media print{@page{size:${size};margin:8mm}}`}</style>
@@ -106,9 +109,10 @@ export default function Laporan() {
       <div><label>Periode</label><select value={id} onChange={(e) => setId(e.target.value)}>{ps.map((p) => <option key={p.id} value={p.id}>{periodeLabel(p.periode)} ({p.status})</option>)}</select></div>
       <div><label>Jenis Laporan</label><select value={jenis} onChange={(e) => setJenis(e.target.value)}>
         <option value="kelompok">Tagihan per Kelompok (+ sisa piutang)</option><option value="rekap">Rekap Tagihan</option><option value="cabang">Rekap Cabang Dinas</option></select></div>
+      <div><label>Status Pegawai</label><select value={st} onChange={(e) => setSt(e.target.value)}><option value="">Semua (PNS + PPPK)</option><option value="PNS">PNS</option><option value="PPPK">PPPK</option></select></div>
       <div><label>Kertas</label><select value={kertas} onChange={(e) => setKertas(e.target.value)}><option>A4</option><option value="F4">F4 / Folio</option></select></div>
       {d && <div><label>Tanggal pada tanda tangan</label><input type="date" value={d.tagihan.tanggal_cetak || ''} onChange={(e) => ubahTgl(e.target.value)} /></div>}</div>
     {!d ? (id ? <Loading /> : <div className="card">Belum ada tagihan. Buat dulu di menu Tagihan Bulanan.</div>)
-      : jenis === 'kelompok' ? <TagihanKelompok d={d} cfg={cfg} /> : jenis === 'rekap' ? <RekapTagihan d={d} cfg={cfg} /> : <RekapCabang d={d} cfg={cfg} />}
+      : jenis === 'kelompok' ? <TagihanKelompok d={d} cfg={cfg} st={st} /> : jenis === 'rekap' ? <RekapTagihan d={d} cfg={cfg} st={st} /> : <RekapCabang d={d} cfg={cfg} st={st} />}
   </>)
 }
