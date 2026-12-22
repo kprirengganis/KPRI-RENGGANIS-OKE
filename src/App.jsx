@@ -8,6 +8,7 @@ import Kelompok from './pages/Kelompok'
 import Pinjaman from './pages/Pinjaman'
 import Tagihan from './pages/Tagihan'
 import Laporan from './pages/Laporan'
+import Simpanan from './pages/Simpanan'
 import Pengaturan from './pages/Pengaturan'
 import Portal from './pages/Portal'
 
@@ -47,7 +48,7 @@ export default function App() {
 
   const admin = profile.role === 'admin'
   const menu = admin
-    ? [['/', '📊', 'Dashboard'], ['/anggota', '👥', 'Anggota'], ['/kelompok', '🏫', 'Kelompok Kerja'], ['/pinjaman', '💰', 'Pinjaman'],
+    ? [['/', '📊', 'Dashboard'], ['/anggota', '👥', 'Anggota'], ['/kelompok', '🏫', 'Kelompok Kerja'], ['/pinjaman', '💰', 'Pinjaman'], ['/simpanan', '💼', 'Simpanan'],
        ['/tagihan', '🧾', 'Tagihan Bulanan'], ['/laporan', '🖨️', 'Cetak Laporan'], ['/pengaturan', '⚙️', 'Pengaturan']]
     : [['/', '🏠', 'Simpanan & Pinjaman Saya']]
 
@@ -66,7 +67,7 @@ export default function App() {
           <Routes>
             {admin ? (<>
               <Route path="/" element={<Dashboard />} /><Route path="/anggota" element={<Anggota />} />
-              <Route path="/kelompok" element={<Kelompok />} /><Route path="/pinjaman" element={<Pinjaman />} />
+              <Route path="/kelompok" element={<Kelompok />} /><Route path="/pinjaman" element={<Pinjaman />} /><Route path="/simpanan" element={<Simpanan />} />
               <Route path="/tagihan" element={<Tagihan />} /><Route path="/laporan" element={<Laporan />} />
               <Route path="/pengaturan" element={<Pengaturan />} />
             </>) : <Route path="/" element={<Portal />} />}

@@ -9,3 +9,12 @@ export const totalAnggota = (item, pinj) =>
 export const totalKolom = (rows, jenis, kol) => sum(rows.filter((r) => r.jenis === jenis), (r) => r[kol])
 // Sisa piutang pokok setelah angsuran ke-N = pokok angsuran x (tenor - N)
 export const sisaKali = (p, ke) => Math.max(0, p.tenor - (ke ?? p.angsuran_ke_terakhir))
+
+// ---- Simpanan Pokok anggota baru: target Rp 500.000, bayar langsung (tenor 1) atau cicil 2-10 kali ----
+export const POKOK_TARGET = 500000
+export const pokokCicilan = (a, target = POKOK_TARGET) => (a.pokok_tenor ? Math.ceil(target / a.pokok_tenor / 1000) * 1000 : 0)
+export const pokokTerkumpul = (a, terbayar = 0) => (Number(a.saldo_awal_pokok) || 0) + (terbayar || 0)
+export const sisaPokok = (a, terbayar = 0, target = POKOK_TARGET) => Math.max(0, target - pokokTerkumpul(a, terbayar))
+// Nominal pokok yang ditagih bulan ini: sebesar cicilan, tetapi tidak melebihi sisa; 0 jika tidak ditagih / sudah lunas
+export const pokokBulanIni = (a, terbayar = 0, target = POKOK_TARGET) =>
+  a.pokok_tenor ? Math.min(pokokCicilan(a, target), sisaPokok(a, terbayar, target)) : 0

@@ -7,10 +7,11 @@ export default function Login() {
   const [f, setF] = useState({ id: '', pw: '', kode: '' })
   const [err, setErr] = useState(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  const email = f.id.includes('@') ? f.id.trim() : emailAnggota(f.id)
 
   const masuk = async (e) => {
     e.preventDefault(); setBusy(true); setErr(null)
+    let email = f.id.trim()
+    if (!email.includes('@')) { const { data } = await supabase.rpc('login_email', { p_no: email }); email = data || emailAnggota(email) }
     const { error } = await supabase.auth.signInWithPassword({ email, password: f.pw })
     if (error) setErr('No. Anggota/Email atau kata sandi salah'); setBusy(false)
   }

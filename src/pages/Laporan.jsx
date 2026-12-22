@@ -1,22 +1,19 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
 import { listPeriode, loadTagihan, filterStatus } from '../lib/data'
-import Kop from '../Kop'
+import Kop, { Sg, Terb } from '../Kop'
+import { unduhExcel } from '../lib/excel'
 import { rp, periodeLabel, tanggalLabel, terbilang } from '../lib/format'
 import { sum, sisaKali } from '../lib/hitung'
 import { Err, Loading } from '../ui'
 
-const Sg = ({ cfg, tgl }) => (<>
-  <div style={{ textAlign: 'right', marginTop: 12, paddingRight: 40 }}>{cfg.tempat}, {tanggalLabel(tgl)}</div>
-  <div className="ttd"><div>Ketua,<div className="sg" /><b><u>{cfg.ketua}</u></b></div><div>Bendahara,<div className="sg" /><b><u>{cfg.bendahara}</u></b></div></div></>)
-const Terb = ({ total }) => <div className="terb">Total Tagihan : Rp {rp(total)}<br />Terbilang : {terbilang(total)}</div>
 const S = (ms, k) => sum(ms, (m) => m.item[k])
 const L = (ms, j, f) => sum(ms.flatMap((m) => m.pinj).filter((p) => p.jenis === j), (p) => p[f])
 const baris = (m) => Array.from({ length: Math.max(1, m.pinj.length) }, (_, i) => ({ m, p: m.pinj[i], first: i === 0 }))
 
 const tag = (m, st) => (!st && m.a.status_pegawai === 'PPPK' ? ' (PPPK)' : '')
-function TagihanKelompok({ d, cfg, st }) {
+export function TagihanKelompok({ d, cfg, st }) {
   const J = ['USP1', 'USP2', 'ISIDENTIL']
   return d.groups.map((g, gi) => {
     const rows = g.members.flatMap(baris)
@@ -55,7 +52,7 @@ function TagihanKelompok({ d, cfg, st }) {
   })
 }
 
-function RekapTagihan({ d, cfg, st }) {
+export function RekapTagihan({ d, cfg, st }) {
   let no = 0
   return (<div className="paper">
     <Kop judul={`Rekap Tagihan${st ? ' ' + st : ''}`} sub={`REKAP SIMPANAN DAN ANGSURAN — BULAN : ${periodeLabel(d.tagihan.periode).toUpperCase()}`} />
@@ -73,7 +70,7 @@ function RekapTagihan({ d, cfg, st }) {
     <Terb total={d.total} /><Sg cfg={cfg} tgl={d.tagihan.tanggal_cetak} /></div>)
 }
 
-function RekapCabang({ d, cfg, st }) {
+export function RekapCabang({ d, cfg, st }) {
   const ks = ['pokok', 'wajib', 'hari_raya', 'suka', 'swp', 'kesehatan', 'voucher']
   const head = ['Pokok', 'Wajib', 'Hari Raya', 'Suka', 'SWP', 'Kesehatan', 'Voucher']
   const lo = ['USP1', 'USP2', 'ISIDENTIL']
@@ -94,16 +91,19 @@ function RekapCabang({ d, cfg, st }) {
 export default function Laporan() {
   const { cfg } = useAuth()
   const [ps, setPs] = useState([]); const [id, setId] = useState(''); const [jenis, setJenis] = useState('kelompok'); const [kertas, setKertas] = useState('A4')
-  const [st, setSt] = useState(''); const [raw, setD] = useState(null); const [err, setErr] = useState(null)
+  const ref = useRef(null); const [st, setSt] = useState(''); const [raw, setD] = useState(null); const [err, setErr] = useState(null)
   const d = raw ? filterStatus(raw, st) : null
   useEffect(() => { listPeriode().then((r) => { setPs(r); if (r[0]) setId(String(r[0].id)) }).catch(setErr) }, [])
   useEffect(() => { if (!id) return; setD(null); loadTagihan(Number(id)).then(setD).catch(setErr) }, [id])
   const ubahTgl = async (v) => { await supabase.from('tagihan').update({ tanggal_cetak: v }).eq('id', id); setD({ ...raw, tagihan: { ...raw.tagihan, tanggal_cetak: v } }) }
+  const NAMA_LAP = { kelompok: 'TAGIHAN', rekap: 'REKAP TAGIHAN', cabang: 'REKAP CABANG DINAS' }
+  const nama = d ? `${NAMA_LAP[jenis]}_${periodeLabel(d.tagihan.periode)}_${st || 'PNS-PPPK'}` : 'laporan'
   const size = kertas === 'F4' ? '330mm 215mm' : 'A4 landscape'
   return (<>
     <style>{`@media print{@page{size:${size};margin:8mm}}`}</style>
-    <div className="top noprint"><div><h1>Cetak Laporan</h1><div className="sub">Pratinjau sama dengan hasil cetak. Pilih “Simpan sebagai PDF” pada dialog cetak untuk membuat PDF.</div></div>
-      <button className="btn pri" onClick={() => window.print()} disabled={!d}>🖨️ Cetak / PDF</button></div>
+    <div className="top noprint"><div><h1>Cetak Laporan</h1><div className="sub">Pratinjau sama dengan hasil cetak. Untuk PDF: klik Cetak lalu pilih “Simpan sebagai PDF”. Untuk Excel: klik Unduh Excel.</div></div>
+      <div className="row fit"><button className="btn" disabled={!d} onClick={() => unduhExcel(ref.current, nama, { kertas, sheetName: NAMA_LAP[jenis] })}>📗 Unduh Excel</button>
+        <button className="btn pri" onClick={() => window.print()} disabled={!d}>🖨️ Cetak / PDF</button></div></div>
     <Err e={err} />
     <div className="card row noprint" style={{ marginBottom: 14 }}>
       <div><label>Periode</label><select value={id} onChange={(e) => setId(e.target.value)}>{ps.map((p) => <option key={p.id} value={p.id}>{periodeLabel(p.periode)} ({p.status})</option>)}</select></div>
@@ -113,6 +113,6 @@ export default function Laporan() {
       <div><label>Kertas</label><select value={kertas} onChange={(e) => setKertas(e.target.value)}><option>A4</option><option value="F4">F4 / Folio</option></select></div>
       {d && <div><label>Tanggal pada tanda tangan</label><input type="date" value={d.tagihan.tanggal_cetak || ''} onChange={(e) => ubahTgl(e.target.value)} /></div>}</div>
     {!d ? (id ? <Loading /> : <div className="card">Belum ada tagihan. Buat dulu di menu Tagihan Bulanan.</div>)
-      : jenis === 'kelompok' ? <TagihanKelompok d={d} cfg={cfg} st={st} /> : jenis === 'rekap' ? <RekapTagihan d={d} cfg={cfg} st={st} /> : <RekapCabang d={d} cfg={cfg} st={st} />}
+      : <div ref={ref}>{jenis === 'kelompok' ? <TagihanKelompok d={d} cfg={cfg} st={st} /> : jenis === 'rekap' ? <RekapTagihan d={d} cfg={cfg} st={st} /> : <RekapCabang d={d} cfg={cfg} st={st} />}</div>}
   </>)
 }

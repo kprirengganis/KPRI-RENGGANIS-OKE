@@ -4,9 +4,10 @@ import { useAuth } from '../App'
 import { rp, rpf, periodeLabel } from '../lib/format'
 import { sum, sisaKali, pokokAngsuran, bungaAngsuran } from '../lib/hitung'
 import { Stat, Loading, Err } from '../ui'
+import AkunSaya from '../AkunSaya'
 
 export default function Portal() {
-  const { profile } = useAuth()
+  const { profile, cfg } = useAuth()
   const [d, setD] = useState(null); const [err, setErr] = useState(null)
   useEffect(() => { if (!profile.anggota_id) return; (async () => {
     try {
@@ -37,6 +38,9 @@ export default function Portal() {
       <Stat l="Simpanan Pokok" v={rpf(saldo('pokok'))} /><Stat l="Simpanan Wajib" v={rpf(saldo('wajib'))} />
       <Stat l="Simpanan Hari Raya" v={rpf(saldo('hari_raya'))} /><Stat l="Simpanan Suka" v={rpf(saldo('suka'))} />
       <Stat l="Total Simpanan" v={rpf(saldo('pokok') + saldo('wajib') + saldo('hari_raya') + saldo('suka'))} d="Saldo awal + setoran tagihan final" /></div>
+    {a.pokok_tenor ? (() => { const tg = Number(cfg.pokok_total) || 500000, tk = Number(a.saldo_awal_pokok) + sum(it, (x) => x.pokok), pct = Math.min(100, (tk / tg) * 100)
+      return <div className="card" style={{ marginTop: 14 }}><div className="top" style={{ marginBottom: 8 }}><b>Simpanan Pokok Anggota Baru</b><span className={'badge ' + (tk >= tg ? 'ok' : 'warn')}>{tk >= tg ? 'Lunas' : a.pokok_tenor === 1 ? 'Bayar langsung' : `Cicil ${a.pokok_tenor}x`}</span></div>
+        <div className="bar"><i style={{ width: `${pct}%` }} /></div><div className="sub" style={{ marginTop: 6 }}>Terkumpul {rpf(tk)} dari {rpf(tg)}{tk < tg && ` • sisa ${rpf(tg - tk)}`}</div></div> })() : null}
     <h2 style={{ marginTop: 22 }}>Pinjaman</h2>
     {!aktif.length ? <div className="card sub">Tidak ada pinjaman aktif. 🎉</div> : <div className="grid g2">{aktif.map((p) => (
       <div className="card" key={p.id}><div className="top" style={{ marginBottom: 8 }}><b>{p.jenis.replace('USP', 'USP ')}</b><span className="badge warn">aktif</span></div>
@@ -48,5 +52,6 @@ export default function Portal() {
     <h2 style={{ marginTop: 22 }}>Riwayat Tagihan</h2>
     <div className="tw"><table className="t"><thead><tr><th>Periode</th><th className="r">Simpanan</th><th className="r">Angsuran</th><th className="r">Total Tagihan</th></tr></thead>
       <tbody>{riwayat.map((r) => <tr key={r.x.id}><td>{periodeLabel(r.x.periode)}</td><td className="r">{rp(r.simp)}</td><td className="r">{rp(r.ang)}</td><td className="r"><b>{rp(r.total)}</b></td></tr>)}
-        {!riwayat.length && <tr><td colSpan={4} className="sub">Belum ada riwayat.</td></tr>}</tbody></table></div></>)
+        {!riwayat.length && <tr><td colSpan={4} className="sub">Belum ada riwayat.</td></tr>}</tbody></table></div>
+    <AkunSaya /></>)
 }

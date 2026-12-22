@@ -1,65 +1,120 @@
 import React, { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, clientSementara, emailAnggota } from '../lib/supabase'
+import { loadPokokTerbayar } from '../lib/data'
+import { useAuth } from '../App'
 import { rp } from '../lib/format'
+import { pokokCicilan, pokokTerkumpul, sisaPokok, POKOK_TARGET } from '../lib/hitung'
 import { Modal, Field, Err } from '../ui'
 
-const KOSONG = { no_anggota: '', nama: '', kelompok_id: '', aktif: true, status_pegawai: 'PNS', pokok: 0, wajib: 0, hari_raya: 0, suka: 0,
-  saldo_awal_pokok: 0, saldo_awal_wajib: 0, saldo_awal_hari_raya: 0, saldo_awal_suka: 0 }
-const NUM = ['pokok', 'wajib', 'hari_raya', 'suka', 'saldo_awal_pokok', 'saldo_awal_wajib', 'saldo_awal_hari_raya', 'saldo_awal_suka']
+const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const KOSONG = () => ({ no_anggota: '', nama: '', kelompok_id: '', aktif: true, status_pegawai: 'PNS', tgl_masuk: hariIni(), pokok_tenor: '10',
+  wajib: 0, hari_raya: 0, suka: 0, saldo_awal_pokok: 0, saldo_awal_wajib: 0, saldo_awal_hari_raya: 0, saldo_awal_suka: 0 })
+const NUM = ['wajib', 'hari_raya', 'suka', 'saldo_awal_pokok', 'saldo_awal_wajib', 'saldo_awal_hari_raya', 'saldo_awal_suka']
 
 export default function Anggota() {
-  const [rows, setRows] = useState([]); const [kel, setKel] = useState([]); const [q, setQ] = useState(''); const [fk, setFk] = useState(''); const [fs, setFs] = useState('')
-  const [m, setM] = useState(null); const [err, setErr] = useState(null)
+  const { cfg } = useAuth(); const target = Number(cfg.pokok_total) || POKOK_TARGET
+  const [rows, setRows] = useState([]); const [kel, setKel] = useState([]); const [terbayar, setTerbayar] = useState({})
+  const [q, setQ] = useState(''); const [fk, setFk] = useState(''); const [fs, setFs] = useState('')
+  const [m, setM] = useState(null); const [err, setErr] = useState(null); const [msg, setMsg] = useState(''); const [pw, setPw] = useState('')
   const load = async () => {
-    const [a, k] = await Promise.all([supabase.from('anggota').select('*').order('id'), supabase.from('kelompok').select('*').order('urut')])
-    setErr(a.error || k.error); setRows(a.data || []); setKel(k.data || [])
+    try {
+      const [a, k, t] = await Promise.all([supabase.from('anggota').select('*').order('id'), supabase.from('kelompok').select('*').order('urut'), loadPokokTerbayar()])
+      if (a.error || k.error) throw a.error || k.error
+      setErr(null); setRows(a.data || []); setKel(k.data || []); setTerbayar(t)
+    } catch (e) { setErr(e) }
   }
   useEffect(() => { load() }, [])
   const kn = (id) => kel.find((k) => k.id === id)?.nama || '-'
   const view = rows.filter((r) => (!fk || String(r.kelompok_id) === fk) && (!fs || r.status_pegawai === fs) && (r.nama + r.no_anggota).toLowerCase().includes(q.toLowerCase()))
   const set = (k) => (e) => setM({ ...m, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
+  const buka = (r) => { setM(r); setMsg(''); setPw(''); setErr(null) }
+  const segarkan = async (id) => { const { data } = await supabase.from('anggota').select('*').eq('id', id).single(); if (data) setM(data); load() }
 
   const save = async (e) => {
     e.preventDefault(); const v = { ...m }
     NUM.forEach((k) => (v[k] = Number(v[k]) || 0)); v.kelompok_id = v.kelompok_id ? Number(v.kelompok_id) : null
+    v.pokok_tenor = v.pokok_tenor ? Number(v.pokok_tenor) : null; v.tgl_masuk = v.tgl_masuk || null
+    v.pokok = pokokCicilan(v, target)           // setoran pokok per bulan (cicilan)
+    v.no_anggota = String(v.no_anggota).trim()
     const { error } = v.id ? await supabase.from('anggota').update(v).eq('id', v.id) : await supabase.from('anggota').insert(v)
-    if (error) return setErr(error); setM(null); load()
+    if (error) return setErr(error.code === '23505' ? 'No. Anggota sudah dipakai anggota lain.' : error); setErr(null); setM(null); load()
   }
+  const del = async (r) => { if (!confirm(`Hapus anggota ${r.nama} beserta pinjaman & riwayat tagihannya?`)) return
+    const { error } = await supabase.from('anggota').delete().eq('id', r.id); setErr(error); load() }
+
+  // ---- akun login ----
+  const rpc = async (fn, args, pesan) => {
+    setErr(null); setMsg('')
+    const { data, error } = await supabase.rpc(fn, args)
+    if (error) return setErr(error.message.includes('function') ? 'Fungsi belum terpasang di database: jalankan migrasi_002_v12.sql di Supabase SQL Editor.' : error)
+    if (data !== 'OK') return setErr(data)
+    setMsg(pesan); setPw(''); segarkan(m.id)
+  }
+  const buatAkun = async () => {
+    if (pw.length < 6) return setErr('Kata sandi minimal 6 karakter')
+    setErr(null); setMsg('')
+    const tmp = clientSementara(); let email = emailAnggota(m.no_anggota)
+    let r = await tmp.auth.signUp({ email, password: pw })
+    if (r.error && /registered|exists/i.test(r.error.message)) { email = email.replace('@', '.' + Date.now().toString(36) + '@'); r = await tmp.auth.signUp({ email, password: pw }) }
+    if (r.error || !r.data?.user) return setErr(r.error || 'Akun gagal dibuat')
+    await rpc('admin_tautkan_akun', { p_anggota: m.id, p_user: r.data.user.id }, `Akun dibuat. Username: ${m.no_anggota} • kata sandi sesuai yang Anda isi.`)
+  }
+  const hapusAkun = () => { if (confirm(`Hapus akun login ${m.nama}? Data simpanan & pinjaman tetap aman.`)) rpc('admin_hapus_akun', { p_anggota: m.id }, 'Akun login dihapus.') }
   const kode = async () => {
     const k = String(Math.floor(100000 + Math.random() * 900000))
     const { error } = await supabase.from('anggota').update({ kode_aktivasi: k }).eq('id', m.id)
     if (error) return setErr(error); setM({ ...m, kode_aktivasi: k }); load()
   }
-  const del = async (r) => { if (!confirm(`Hapus anggota ${r.nama} beserta pinjaman & riwayat tagihannya?`)) return
-    const { error } = await supabase.from('anggota').delete().eq('id', r.id); setErr(error); load() }
 
+  const terk = m ? pokokTerkumpul(m, terbayar[m.id]) : 0
   return (<>
     <div className="top"><div><h1>Data Anggota</h1><div className="sub">{rows.length} anggota terdaftar</div></div>
-      <button className="btn pri" onClick={() => setM({ ...KOSONG })}>+ Tambah Anggota</button></div>
-    <Err e={err} />
+      <button className="btn pri" onClick={() => buka(KOSONG())}>+ Tambah Anggota</button></div>
+    {!m && <Err e={err} />}
     <div className="row" style={{ marginBottom: 12 }}><input placeholder="🔍 Cari nama / no. anggota" value={q} onChange={(e) => setQ(e.target.value)} />
       <select value={fs} onChange={(e) => setFs(e.target.value)}><option value="">PNS + PPPK</option><option value="PNS">PNS</option><option value="PPPK">PPPK</option></select>
       <select value={fk} onChange={(e) => setFk(e.target.value)}><option value="">Semua kelompok</option>{kel.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>
-    <div className="tw"><table className="t"><thead><tr><th>No. Anggota</th><th>Nama</th><th>Status</th><th>Kelompok</th><th className="r">Wajib</th><th className="r">Hari Raya</th><th className="r">Suka</th><th>Akun</th><th></th></tr></thead>
-      <tbody>{view.map((r) => <tr key={r.id}><td>{r.no_anggota}</td><td><b>{r.nama}</b> {!r.aktif && <span className="badge">nonaktif</span>}</td><td><span className={'badge ' + (r.status_pegawai === 'PPPK' ? 'warn' : 'ok')}>{r.status_pegawai}</span></td><td>{kn(r.kelompok_id)}</td>
+    <div className="tw"><table className="t"><thead><tr><th>No. Anggota</th><th>Nama</th><th>Status</th><th>Kelompok</th><th className="r">Wajib</th><th className="r">Hari Raya</th><th className="r">Suka</th><th>Simpanan Pokok</th><th>Akun</th><th></th></tr></thead>
+      <tbody>{view.map((r) => { const tk = pokokTerkumpul(r, terbayar[r.id])
+        return <tr key={r.id}><td>{r.no_anggota}</td><td><b>{r.nama}</b> {!r.aktif && <span className="badge">nonaktif</span>}</td>
+        <td><span className={'badge ' + (r.status_pegawai === 'PPPK' ? 'warn' : 'ok')}>{r.status_pegawai}</span></td><td>{kn(r.kelompok_id)}</td>
         <td className="r">{rp(r.wajib)}</td><td className="r">{rp(r.hari_raya)}</td><td className="r">{rp(r.suka)}</td>
+        <td>{r.pokok_tenor ? (tk >= target ? <span className="badge ok">Lunas</span> : <span>{rp(tk)} / {rp(target)} <small className="sub">({r.pokok_tenor === 1 ? 'langsung' : `cicil ${r.pokok_tenor}x`})</small></span>) : <span className="sub">-</span>}</td>
         <td>{r.user_id ? <span className="badge ok">aktif</span> : <span className="badge warn">belum</span>}</td>
-        <td className="r"><button className="btn sm" onClick={() => setM(r)}>Ubah</button> <button className="btn sm bad" onClick={() => del(r)}>Hapus</button></td></tr>)}</tbody></table></div>
+        <td className="r"><button className="btn sm" onClick={() => buka(r)}>Ubah</button> <button className="btn sm bad" onClick={() => del(r)}>Hapus</button></td></tr> })}</tbody></table></div>
     {m && <Modal title={m.id ? 'Ubah Anggota' : 'Tambah Anggota'} onClose={() => setM(null)}>
       <form onSubmit={save} className="f2">
-        <Field label="No. Anggota"><input value={m.no_anggota} onChange={set('no_anggota')} required /></Field>
+        <Field label="No. Anggota (juga username login)"><input value={m.no_anggota} onChange={set('no_anggota')} required /></Field>
         <Field label="Status Pegawai"><select value={m.status_pegawai} onChange={set('status_pegawai')}><option value="PNS">PNS</option><option value="PPPK">PPPK</option></select></Field>
-        <Field label="Kelompok Kerja"><select value={m.kelompok_id || ''} onChange={set('kelompok_id')}><option value="">-</option>{kel.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></Field>
         <Field label="Nama Anggota" full><input value={m.nama} onChange={set('nama')} required /></Field>
-        <div className="full"><b>Setoran simpanan rutin / bulan</b></div>
-        {['pokok', 'wajib', 'hari_raya', 'suka'].map((k) => <Field key={k} label={k.replace('_', ' ')}><input type="number" value={m[k]} onChange={set(k)} /></Field>)}
-        <div className="full"><b>Saldo simpanan awal (sebelum memakai aplikasi)</b></div>
-        {['pokok', 'wajib', 'hari_raya', 'suka'].map((k) => <Field key={k} label={`saldo ${k.replace('_', ' ')}`}><input type="number" value={m['saldo_awal_' + k]} onChange={set('saldo_awal_' + k)} /></Field>)}
+        <Field label="Kelompok Kerja"><select value={m.kelompok_id || ''} onChange={set('kelompok_id')}><option value="">-</option>{kel.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></Field>
+        <Field label="Tanggal Bergabung"><input type="date" value={m.tgl_masuk || ''} onChange={set('tgl_masuk')} /></Field>
+        <div className="full"><b>Simpanan Pokok</b> <span className="sub">(wajib Rp {rp(target)} untuk anggota baru)</span></div>
+        <Field label="Cara pembayaran"><select value={m.pokok_tenor || ''} onChange={set('pokok_tenor')}>
+          <option value="">Tidak ditagih (anggota lama / sudah lunas)</option><option value="1">Bayar langsung (sekali)</option>
+          {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>Cicil {n}x</option>)}</select></Field>
+        <Field label="Sudah dibayar sebelum memakai aplikasi (Rp)"><input type="number" value={m.saldo_awal_pokok} onChange={set('saldo_awal_pokok')} /></Field>
+        {m.pokok_tenor ? <div className="full okm">Cicilan <b>Rp {rp(pokokCicilan(m, target))}</b>/bulan • terkumpul Rp {rp(terk)} • sisa <b>Rp {rp(sisaPokok(m, terbayar[m.id], target))}</b>. Ditagih otomatis tiap bulan sampai lunas.</div> : null}
+        <div className="full"><b>Setoran rutin per bulan</b></div>
+        {['wajib', 'hari_raya', 'suka'].map((k) => <Field key={k} label={k === 'suka' ? 'manasuka' : k.replace('_', ' ')}><input type="number" value={m[k]} onChange={set(k)} /></Field>)}
+        <div className="full"><b>Saldo awal simpanan lain (sebelum memakai aplikasi)</b></div>
+        {['wajib', 'hari_raya', 'suka'].map((k) => <Field key={k} label={`saldo ${k === 'suka' ? 'manasuka' : k.replace('_', ' ')}`}><input type="number" value={m['saldo_awal_' + k]} onChange={set('saldo_awal_' + k)} /></Field>)}
         <label className="full" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={m.aktif} onChange={set('aktif')} /> Anggota aktif (ikut ditagih)</label>
-        {m.id && !m.user_id && <div className="full card" style={{ background: '#f8fafc' }}>
-          <b>Akses portal anggota</b><div className="sub">Berikan No. Anggota + kode ini ke anggota untuk membuat akun di menu “Aktivasi Anggota”.</div>
-          <div className="row" style={{ marginTop: 8, alignItems: 'center' }}><b style={{ fontSize: 22, letterSpacing: 3 }}>{m.kode_aktivasi || '—'}</b>
-            <button type="button" className="btn sm fit" onClick={kode}>Buat kode baru</button></div></div>}
-        <div className="full"><button className="btn pri">Simpan</button></div></form></Modal>}
+        <Err e={err} />
+        <div className="full"><button className="btn pri">Simpan Data Anggota</button></div></form>
+      {m.id && <div className="card" style={{ background: '#f8fafc', marginTop: 14 }}>
+        <h2>🔐 Akun Login Anggota</h2>
+        <div className="sub" style={{ marginBottom: 8 }}>Username = No. Anggota: <b>{m.no_anggota}</b> (ubah di kolom No. Anggota lalu simpan). Status akun: <b>{m.user_id ? 'sudah punya akun' : 'belum punya akun'}</b></div>
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          <div><label>{m.user_id ? 'Kata sandi baru (min. 6 karakter)' : 'Kata sandi awal (min. 6 karakter)'}</label><input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="ketik kata sandi" autoComplete="off" /></div>
+          {m.user_id
+            ? <><button type="button" className="btn pri fit" onClick={() => rpc('admin_set_password', { p_anggota: m.id, p_password: pw }, 'Kata sandi diperbarui. Sampaikan ke anggota.')}>Atur Ulang Kata Sandi</button>
+                <button type="button" className="btn bad fit" onClick={hapusAkun}>Hapus Akun</button></>
+            : <button type="button" className="btn pri fit" onClick={buatAkun}>Buat Akun</button>}
+        </div>
+        {msg && <div className="okm">{msg}</div>}
+        {!m.user_id && <div className="sub" style={{ marginTop: 10 }}>Atau berikan kode aktivasi agar anggota membuat akun sendiri: <b style={{ fontSize: 18, letterSpacing: 2 }}>{m.kode_aktivasi || '—'}</b> <button type="button" className="btn sm" onClick={kode}>Buat kode baru</button></div>}
+      </div>}
+    </Modal>}
   </>)
 }

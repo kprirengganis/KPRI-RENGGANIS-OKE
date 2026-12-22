@@ -38,3 +38,38 @@ export function filterStatus(d, st) {
   }).filter((g) => g.members.length)
   return { ...d, groups, total: sum(groups, (g) => g.total) }
 }
+
+// PostgREST membatasi 1000 baris per permintaan -> ambil bertahap sampai habis
+export async function fetchAll(make) {
+  const out = []
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await make().range(i, i + 999)
+    if (error) throw error
+    out.push(...data)
+    if (data.length < 1000) break
+  }
+  return out
+}
+
+// Total simpanan pokok yang sudah tertagih pada tagihan FINAL, per anggota
+export async function loadPokokTerbayar() {
+  const rows = await fetchAll(() => supabase.from('tagihan_item').select('anggota_id,pokok,tagihan!inner(status)')
+    .eq('tagihan.status', 'final').gt('pokok', 0).order('tagihan_id').order('anggota_id'))
+  const m = {}
+  rows.forEach((r) => { m[r.anggota_id] = (m[r.anggota_id] || 0) + Number(r.pokok) })
+  return m
+}
+
+// Data untuk menu Simpanan: seluruh tagihan final beserta setoran simpanan tiap anggota
+export async function loadSimpanan() {
+  const [fin, kel, ang] = await Promise.all([
+    supabase.from('tagihan').select('id,periode').eq('status', 'final').order('periode'),
+    supabase.from('kelompok').select('*').order('urut').order('id'),
+    supabase.from('anggota').select('*').order('id'),
+  ])
+  for (const r of [fin, kel, ang]) if (r.error) throw r.error
+  const ids = fin.data.map((x) => x.id)
+  const items = ids.length ? await fetchAll(() => supabase.from('tagihan_item').select('tagihan_id,anggota_id,pokok,wajib,hari_raya,suka')
+    .in('tagihan_id', ids).order('tagihan_id').order('anggota_id')) : []
+  return { fin: fin.data, kel: kel.data, ang: ang.data, items }
+}
