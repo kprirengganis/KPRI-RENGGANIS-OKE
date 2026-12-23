@@ -60,3 +60,13 @@ table.rpt{border-collapse:collapse;width:100%}.rpt th,.rpt td{border:1px solid #
 .k3{font:700 10pt Arial,sans-serif}
 .kopgaris{border-top:3px solid #000;border-bottom:1px solid #000;height:2px;margin:6px 0 8px}
 .kopbar img,.kopgaris{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* Tabel ringkas: muat di layar tanpa geser ke samping, kolom aksi selalu terjangkau */
+.t.compact{min-width:0;font-size:13px}
+.t.compact th,.t.compact td{padding:7px 8px}
+.t.compact td.wrap{white-space:normal;min-width:84px}
+.t.compact td.pk{line-height:1.25}.t.compact td.pk small{color:var(--mut);font-size:11px}
+.t.compact .badge{padding:1px 7px;font-size:11px}
+.t.compact th.sticky,.t.compact td.sticky{position:sticky;right:0;background:#fff;box-shadow:-8px 0 8px -8px rgba(15,23,42,.18);text-align:right}
+.t.compact th.sticky{background:#f8fafc}.t.compact tr:hover td.sticky{background:#fafcfb}
+.t.compact .btn.sm{padding:4px 8px;font-size:12px}

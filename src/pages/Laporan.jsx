@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
-import { listPeriode, loadTagihan, filterStatus } from '../lib/data'
+import { listPeriode, loadTagihan, filterStatus, hanyaAktif } from '../lib/data'
 import Kop, { Sg, Terb } from '../Kop'
 import { unduhExcel } from '../lib/excel'
 import { rp, periodeLabel, tanggalLabel, terbilang } from '../lib/format'
@@ -92,7 +92,7 @@ export default function Laporan() {
   const { cfg } = useAuth()
   const [ps, setPs] = useState([]); const [id, setId] = useState(''); const [jenis, setJenis] = useState('kelompok'); const [kertas, setKertas] = useState('A4')
   const ref = useRef(null); const [st, setSt] = useState(''); const [raw, setD] = useState(null); const [err, setErr] = useState(null)
-  const d = raw ? filterStatus(raw, st) : null
+  const d = raw ? hanyaAktif(filterStatus(raw, st)) : null
   useEffect(() => { listPeriode().then((r) => { setPs(r); if (r[0]) setId(String(r[0].id)) }).catch(setErr) }, [])
   useEffect(() => { if (!id) return; setD(null); loadTagihan(Number(id)).then(setD).catch(setErr) }, [id])
   const ubahTgl = async (v) => { await supabase.from('tagihan').update({ tanggal_cetak: v }).eq('id', id); setD({ ...raw, tagihan: { ...raw.tagihan, tanggal_cetak: v } }) }

@@ -74,14 +74,14 @@ export default function Anggota() {
     <div className="row" style={{ marginBottom: 12 }}><input placeholder="🔍 Cari nama / no. anggota" value={q} onChange={(e) => setQ(e.target.value)} />
       <select value={fs} onChange={(e) => setFs(e.target.value)}><option value="">PNS + PPPK</option><option value="PNS">PNS</option><option value="PPPK">PPPK</option></select>
       <select value={fk} onChange={(e) => setFk(e.target.value)}><option value="">Semua kelompok</option>{kel.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>
-    <div className="tw"><table className="t"><thead><tr><th>No. Anggota</th><th>Nama</th><th>Status</th><th>Kelompok</th><th className="r">Wajib</th><th className="r">Hari Raya</th><th className="r">Suka</th><th>Simpanan Pokok</th><th>Akun</th><th></th></tr></thead>
+    <div className="tw"><table className="t compact"><thead><tr><th>No. Anggota</th><th>Nama</th><th>Status</th><th>Kelompok</th><th className="r">Pokok</th><th className="r">Wajib</th><th className="r">Hr. Raya</th><th className="r">Suka</th><th>Akun</th><th className="sticky"></th></tr></thead>
       <tbody>{view.map((r) => { const tk = pokokTerkumpul(r, terbayar[r.id])
-        return <tr key={r.id}><td>{r.no_anggota}</td><td><b>{r.nama}</b> {!r.aktif && <span className="badge">nonaktif</span>}</td>
-        <td><span className={'badge ' + (r.status_pegawai === 'PPPK' ? 'warn' : 'ok')}>{r.status_pegawai}</span></td><td>{kn(r.kelompok_id)}</td>
+        return <tr key={r.id}><td>{r.no_anggota}</td><td className="wrap"><b>{r.nama}</b> {!r.aktif && <span className="badge">nonaktif</span>}</td>
+        <td><span className={'badge ' + (r.status_pegawai === 'PPPK' ? 'warn' : 'ok')}>{r.status_pegawai}</span></td><td className="wrap">{kn(r.kelompok_id)}</td>
+        <td className="r pk"><b>{rp(tk)}</b>{tk >= target ? <div><span className="badge ok">Lunas</span></div> : r.pokok_tenor ? <div><small>{r.pokok_tenor === 1 ? 'langsung' : `cicil ${r.pokok_tenor}x`}</small></div> : null}</td>
         <td className="r">{rp(r.wajib)}</td><td className="r">{rp(r.hari_raya)}</td><td className="r">{rp(r.suka)}</td>
-        <td>{r.pokok_tenor ? (tk >= target ? <span className="badge ok">Lunas</span> : <span>{rp(tk)} / {rp(target)} <small className="sub">({r.pokok_tenor === 1 ? 'langsung' : `cicil ${r.pokok_tenor}x`})</small></span>) : <span className="sub">-</span>}</td>
         <td>{r.user_id ? <span className="badge ok">aktif</span> : <span className="badge warn">belum</span>}</td>
-        <td className="r"><button className="btn sm" onClick={() => buka(r)}>Ubah</button> <button className="btn sm bad" onClick={() => del(r)}>Hapus</button></td></tr> })}</tbody></table></div>
+        <td className="sticky"><button className="btn sm" onClick={() => buka(r)}>Ubah</button> <button className="btn sm bad" onClick={() => del(r)}>Hapus</button></td></tr> })}</tbody></table></div>
     {m && <Modal title={m.id ? 'Ubah Anggota' : 'Tambah Anggota'} onClose={() => setM(null)}>
       <form onSubmit={save} className="f2">
         <Field label="No. Anggota (juga username login)"><input value={m.no_anggota} onChange={set('no_anggota')} required /></Field>
@@ -90,15 +90,14 @@ export default function Anggota() {
         <Field label="Kelompok Kerja"><select value={m.kelompok_id || ''} onChange={set('kelompok_id')}><option value="">-</option>{kel.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></Field>
         <Field label="Tanggal Bergabung"><input type="date" value={m.tgl_masuk || ''} onChange={set('tgl_masuk')} /></Field>
         <div className="full"><b>Simpanan Pokok</b> <span className="sub">(wajib Rp {rp(target)} untuk anggota baru)</span></div>
-        <Field label="Cara pembayaran"><select value={m.pokok_tenor || ''} onChange={set('pokok_tenor')}>
+        <Field label="Cara pembayaran" full><select value={m.pokok_tenor || ''} onChange={set('pokok_tenor')}>
           <option value="">Tidak ditagih (anggota lama / sudah lunas)</option><option value="1">Bayar langsung (sekali)</option>
           {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>Cicil {n}x</option>)}</select></Field>
-        <Field label="Sudah dibayar sebelum memakai aplikasi (Rp)"><input type="number" value={m.saldo_awal_pokok} onChange={set('saldo_awal_pokok')} /></Field>
-        {m.pokok_tenor ? <div className="full okm">Cicilan <b>Rp {rp(pokokCicilan(m, target))}</b>/bulan • terkumpul Rp {rp(terk)} • sisa <b>Rp {rp(sisaPokok(m, terbayar[m.id], target))}</b>. Ditagih otomatis tiap bulan sampai lunas.</div> : null}
+        {m.pokok_tenor ? <div className="full okm">Cicilan <b>Rp {rp(pokokCicilan(m, target))}</b>/bulan • terkumpul Rp {rp(terk)} • sisa <b>Rp {rp(sisaPokok(m, terbayar[m.id], target))}</b>. Ditagih otomatis tiap bulan sampai lunas.</div> : <div className="full sub">Tidak ditagih: saldo pokok tetap tercatat dari saldo awal di bawah.</div>}
         <div className="full"><b>Setoran rutin per bulan</b></div>
         {['wajib', 'hari_raya', 'suka'].map((k) => <Field key={k} label={k === 'suka' ? 'manasuka' : k.replace('_', ' ')}><input type="number" value={m[k]} onChange={set(k)} /></Field>)}
-        <div className="full"><b>Saldo awal simpanan lain (sebelum memakai aplikasi)</b></div>
-        {['wajib', 'hari_raya', 'suka'].map((k) => <Field key={k} label={`saldo ${k === 'suka' ? 'manasuka' : k.replace('_', ' ')}`}><input type="number" value={m['saldo_awal_' + k]} onChange={set('saldo_awal_' + k)} /></Field>)}
+        <div className="full"><b>Saldo awal simpanan</b> <span className="sub">(jumlah yang sudah terkumpul sebelum memakai aplikasi; anggota lama isi saldo pokoknya di sini)</span></div>
+        {['pokok', 'wajib', 'hari_raya', 'suka'].map((k) => <Field key={k} label={`saldo ${k === 'suka' ? 'manasuka' : k.replace('_', ' ')}`}><input type="number" value={m['saldo_awal_' + k]} onChange={set('saldo_awal_' + k)} /></Field>)}
         <label className="full" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={m.aktif} onChange={set('aktif')} /> Anggota aktif (ikut ditagih)</label>
         <Err e={err} />
         <div className="full"><button className="btn pri">Simpan Data Anggota</button></div></form>

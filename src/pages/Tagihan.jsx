@@ -47,10 +47,18 @@ export default function Tagihan() {
   const sinkron = async () => {
     setBusy(true); setErr(null); setInfo('')
     try {
-      const sudahAng = new Set(data.groups.flatMap((g) => g.members.map((m) => m.a.id)))
-      const sudahPinj = new Set(data.groups.flatMap((g) => g.members.flatMap((m) => m.pinj.map((p) => p.pinjaman_id))))
+      const nonaktif = data.groups.flatMap((g) => g.members).filter((m) => !m.a.aktif)
+      if (nonaktif.length) {
+        if (!confirm(`Anggota nonaktif akan dikeluarkan dari tagihan draft ini:\n\n${nonaktif.map((m) => '• ' + m.a.nama).join('\n')}\n\nLanjutkan?`)) { setBusy(false); return }
+        const ids = nonaktif.map((m) => m.a.id)
+        const d1 = await supabase.from('tagihan_item').delete().eq('tagihan_id', sel).in('anggota_id', ids); if (d1.error) throw d1.error
+        const d2 = await supabase.from('tagihan_pinjaman').delete().eq('tagihan_id', sel).in('anggota_id', ids); if (d2.error) throw d2.error
+      }
+      const hapusIds = new Set(nonaktif.map((m) => m.a.id))
+      const sudahAng = new Set(data.groups.flatMap((g) => g.members.map((m) => m.a.id)).filter((id) => !hapusIds.has(id)))
+      const sudahPinj = new Set(data.groups.flatMap((g) => g.members.filter((m) => !hapusIds.has(m.a.id)).flatMap((m) => m.pinj.map((p) => p.pinjaman_id))))
       const r = await isiBaris(sel, sudahAng, sudahPinj)
-      setInfo(r.anggota || r.pinjaman ? `Ditambahkan: ${r.anggota} anggota dan ${r.pinjaman} angsuran pinjaman baru.` : 'Tidak ada anggota atau pinjaman baru.')
+      setInfo(r.anggota || r.pinjaman || nonaktif.length ? `Ditambahkan: ${r.anggota} anggota dan ${r.pinjaman} angsuran pinjaman baru. Dikeluarkan (nonaktif): ${nonaktif.length} anggota.` : 'Tidak ada perubahan: semua anggota dan pinjaman aktif sudah ada di tagihan ini.')
       setData(await loadTagihan(sel))
     } catch (e) { setErr(e) } setBusy(false)
   }
@@ -106,7 +114,7 @@ export default function Tagihan() {
         <div className="sub">Total: <b>{rpf(data.total)}</b></div></div>
         <div className="row fit">
           {final ? <button className="btn pri" disabled={busy} onClick={bukaKembali}>✏️ Buka Kembali untuk Diedit</button> : <>
-            <button className="btn" disabled={busy} onClick={sinkron}>↻ Tambah Anggota/Pinjaman Baru</button>
+            <button className="btn" disabled={busy} onClick={sinkron}>↻ Sinkronkan Anggota & Pinjaman</button>
             <button className="btn bad" disabled={busy} onClick={hapus}>Hapus Draft</button>
             <button className="btn pri" disabled={busy} onClick={finalkan}>✔ Finalkan Tagihan</button></>}
         </div></div>

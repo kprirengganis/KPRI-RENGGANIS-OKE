@@ -73,3 +73,13 @@ export async function loadSimpanan() {
     .in('tagihan_id', ids).order('tagihan_id').order('anggota_id')) : []
   return { fin: fin.data, kel: kel.data, ang: ang.data, items }
 }
+
+// Laporan hanya memuat anggota yang aktif (atau yang memang punya tagihan pada periode itu, agar total tidak berubah).
+// Lembaga/kelompok tanpa anggota seperti itu tidak ikut tercetak.
+export function hanyaAktif(d) {
+  const groups = d.groups.map((g) => {
+    const members = g.members.filter((m) => m.a.aktif || m.total > 0)
+    return { ...g, members, total: sum(members, (m) => m.total) }
+  }).filter((g) => g.members.length)
+  return { ...d, groups, total: sum(groups, (g) => g.total) }
+}
