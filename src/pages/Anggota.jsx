@@ -17,6 +17,8 @@ export default function Anggota() {
   const [rows, setRows] = useState([]); const [kel, setKel] = useState([]); const [terbayar, setTerbayar] = useState({})
   const [q, setQ] = useState(''); const [fk, setFk] = useState(''); const [fs, setFs] = useState('')
   const [m, setM] = useState(null); const [err, setErr] = useState(null); const [msg, setMsg] = useState(''); const [pw, setPw] = useState('')
+  const [kred, setKred] = useState(null); const [lihatPw, setLihatPw] = useState(false)
+  const [daftar, setDaftar] = useState(null); const [lihatSemua, setLihatSemua] = useState(false); const [qd, setQd] = useState('')
   const load = async () => {
     try {
       const [a, k, t] = await Promise.all([supabase.from('anggota').select('*').order('id'), supabase.from('kelompok').select('*').order('urut'), loadPokokTerbayar()])
@@ -28,15 +30,17 @@ export default function Anggota() {
   const kn = (id) => kel.find((k) => k.id === id)?.nama || '-'
   const view = rows.filter((r) => (!fk || String(r.kelompok_id) === fk) && (!fs || r.status_pegawai === fs) && (r.nama + r.no_anggota).toLowerCase().includes(q.toLowerCase()))
   const set = (k) => (e) => setM({ ...m, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
-  const buka = (r) => { setM(r); setMsg(''); setPw(''); setErr(null) }
-  const segarkan = async (id) => { const { data } = await supabase.from('anggota').select('*').eq('id', id).single(); if (data) setM(data); load() }
+  const muatKred = async (id) => { const { data } = await supabase.from('kredensial').select('*').eq('anggota_id', id).maybeSingle(); setKred(data || null) }
+  const buka = (r) => { setM(r); setMsg(''); setPw(''); setErr(null); setKred(null); setLihatPw(false); if (r.id) muatKred(r.id) }
+  const segarkan = async (id) => { const { data } = await supabase.from('anggota').select('*').eq('id', id).single(); if (data) setM(data); muatKred(id); load() }
+  const bukaDaftar = async () => { setDaftar([]); setLihatSemua(false); setQd(''); const { data, error } = await supabase.from('kredensial').select('*'); if (error) setErr(error); setDaftar(data || []) }
 
   const save = async (e) => {
     e.preventDefault(); const v = { ...m }
     NUM.forEach((k) => (v[k] = Number(v[k]) || 0)); v.kelompok_id = v.kelompok_id ? Number(v.kelompok_id) : null
     v.pokok_tenor = v.pokok_tenor ? Number(v.pokok_tenor) : null; v.tgl_masuk = v.tgl_masuk || null
     v.pokok = pokokCicilan(v, target)           // setoran pokok per bulan (cicilan)
-    v.no_anggota = String(v.no_anggota).trim()
+    v.no_anggota = String(v.no_anggota).trim(); v.username = v.username ? String(v.username).trim().toLowerCase() : null
     const { error } = v.id ? await supabase.from('anggota').update(v).eq('id', v.id) : await supabase.from('anggota').insert(v)
     if (error) return setErr(error.code === '23505' ? 'No. Anggota sudah dipakai anggota lain.' : error); setErr(null); setM(null); load()
   }
@@ -47,7 +51,7 @@ export default function Anggota() {
   const rpc = async (fn, args, pesan) => {
     setErr(null); setMsg('')
     const { data, error } = await supabase.rpc(fn, args)
-    if (error) return setErr(error.message.includes('function') ? 'Fungsi belum terpasang di database: jalankan migrasi_002_v12.sql di Supabase SQL Editor.' : error)
+    if (error) return setErr(error.message.includes('function') ? 'Fungsi belum terpasang di database: jalankan migrasi_002_v12.sql lalu migrasi_003_v14.sql di Supabase SQL Editor.' : error)
     if (data !== 'OK') return setErr(data)
     setMsg(pesan); setPw(''); segarkan(m.id)
   }
@@ -58,7 +62,7 @@ export default function Anggota() {
     let r = await tmp.auth.signUp({ email, password: pw })
     if (r.error && /registered|exists/i.test(r.error.message)) { email = email.replace('@', '.' + Date.now().toString(36) + '@'); r = await tmp.auth.signUp({ email, password: pw }) }
     if (r.error || !r.data?.user) return setErr(r.error || 'Akun gagal dibuat')
-    await rpc('admin_tautkan_akun', { p_anggota: m.id, p_user: r.data.user.id }, `Akun dibuat. Username: ${m.no_anggota} • kata sandi sesuai yang Anda isi.`)
+    await rpc('admin_tautkan_akun', { p_anggota: m.id, p_user: r.data.user.id, p_sandi: pw }, `Akun dibuat. Username: ${m.username || m.no_anggota} • kata sandi sesuai yang Anda isi.`)
   }
   const hapusAkun = () => { if (confirm(`Hapus akun login ${m.nama}? Data simpanan & pinjaman tetap aman.`)) rpc('admin_hapus_akun', { p_anggota: m.id }, 'Akun login dihapus.') }
   const kode = async () => {
@@ -70,7 +74,8 @@ export default function Anggota() {
   const terk = m ? pokokTerkumpul(m, terbayar[m.id]) : 0
   return (<>
     <div className="top"><div><h1>Data Anggota</h1><div className="sub">{rows.length} anggota terdaftar</div></div>
-      <button className="btn pri" onClick={() => buka(KOSONG())}><Ic n="plus" size={16} />Tambah Anggota</button></div>
+      <div className="row fit"><button className="btn" onClick={bukaDaftar}><Ic n="key" size={16} />Daftar Akun</button>
+        <button className="btn pri" onClick={() => buka(KOSONG())}><Ic n="plus" size={16} />Tambah Anggota</button></div></div>
     {!m && <Err e={err} />}
     <div className="row" style={{ marginBottom: 12 }}><div className="sbox"><Ic n="search" size={16} /><input placeholder="Cari nama / no. anggota" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <select value={fs} onChange={(e) => setFs(e.target.value)}><option value="">PNS + PPPK</option><option value="PNS">PNS</option><option value="PPPK">PPPK</option></select>
@@ -85,9 +90,10 @@ export default function Anggota() {
         <td className="sticky"><button className="btn sm" onClick={() => buka(r)}><Ic n="pencil" size={13} />Ubah</button> <button className="btn sm bad" onClick={() => del(r)}><Ic n="trash" size={13} /></button></td></tr> })}</tbody></table></div>
     {m && <Modal title={m.id ? 'Ubah Anggota' : 'Tambah Anggota'} onClose={() => setM(null)}>
       <form onSubmit={save} className="f2">
-        <Field label="No. Anggota (juga username login)"><input value={m.no_anggota} onChange={set('no_anggota')} required /></Field>
+        <Field label="No. Anggota"><input value={m.no_anggota} onChange={set('no_anggota')} required /></Field>
         <Field label="Status Pegawai"><select value={m.status_pegawai} onChange={set('status_pegawai')}><option value="PNS">PNS</option><option value="PPPK">PPPK</option></select></Field>
         <Field label="Nama Anggota" full><input value={m.nama} onChange={set('nama')} required /></Field>
+        <Field label="Username login (kosong = No. Anggota)"><input value={m.username || ''} onChange={set('username')} placeholder={m.no_anggota} autoComplete="off" /></Field>
         <Field label="Kelompok Kerja"><select value={m.kelompok_id || ''} onChange={set('kelompok_id')}><option value="">-</option>{kel.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></Field>
         <Field label="Tanggal Bergabung"><input type="date" value={m.tgl_masuk || ''} onChange={set('tgl_masuk')} /></Field>
         <div className="full"><b>Simpanan Pokok</b> <span className="sub">(wajib Rp {rp(target)} untuk anggota baru)</span></div>
@@ -104,7 +110,13 @@ export default function Anggota() {
         <div className="full"><button className="btn pri">Simpan Data Anggota</button></div></form>
       {m.id && <div className="card" style={{ background: '#f8fafc', marginTop: 14 }}>
         <h2><Ic n="lock" size={17} /> Akun Login Anggota</h2>
-        <div className="sub" style={{ marginBottom: 8 }}>Username = No. Anggota: <b>{m.no_anggota}</b> (ubah di kolom No. Anggota lalu simpan). Status akun: <b>{m.user_id ? 'sudah punya akun' : 'belum punya akun'}</b></div>
+        <div className="kred" style={{ marginBottom: 10 }}>
+          <span><b>Username:</b> <code>{m.username || m.no_anggota}</code></span>
+          <span><b>Status akun:</b> {m.user_id ? 'sudah punya akun' : 'belum punya akun'}</span>
+          {m.user_id && <span><b>Kata sandi:</b> {kred?.sandi
+            ? <><code>{lihatPw ? kred.sandi : '••••••••'}</code> <button type="button" className="btn sm" onClick={() => setLihatPw(!lihatPw)}>{lihatPw ? 'Sembunyikan' : 'Tampilkan'}</button> <small className="sub">dicatat {new Date(kred.diperbarui).toLocaleDateString('id-ID')} oleh {kred.oleh}</small></>
+            : <span className="sub">{cfg.lihat_sandi === false ? 'pencatatan dimatikan di Pengaturan' : 'belum tercatat: atur ulang kata sandi agar tercatat'}</span>}</span>}
+        </div>
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <div><label>{m.user_id ? 'Kata sandi baru (min. 6 karakter)' : 'Kata sandi awal (min. 6 karakter)'}</label><input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="ketik kata sandi" autoComplete="off" /></div>
           {m.user_id
@@ -115,6 +127,18 @@ export default function Anggota() {
         {msg && <div className="okm">{msg}</div>}
         {!m.user_id && <div className="sub" style={{ marginTop: 10 }}>Atau berikan kode aktivasi agar anggota membuat akun sendiri: <b style={{ fontSize: 18, letterSpacing: 2 }}>{m.kode_aktivasi || '—'}</b> <button type="button" className="btn sm" onClick={kode}>Buat kode baru</button></div>}
       </div>}
+    </Modal>}
+    {daftar && <Modal wide title="Daftar Akun Anggota" onClose={() => setDaftar(null)}>
+      <div className="row" style={{ marginBottom: 12 }}>
+        <div className="sbox"><Ic n="search" size={16} /><input placeholder="Cari nama / username" value={qd} onChange={(e) => setQd(e.target.value)} /></div>
+        <div className="fit"><button className="btn" onClick={() => setLihatSemua(!lihatSemua)}>{lihatSemua ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}</button></div></div>
+      <div className="tw"><table className="t compact"><thead><tr><th>Nama</th><th>Kelompok</th><th>Username</th><th>Kata sandi</th><th>Dicatat</th></tr></thead>
+        <tbody>{rows.filter((r) => r.user_id && (r.nama + (r.username || '') + r.no_anggota).toLowerCase().includes(qd.toLowerCase())).map((r) => { const k = daftar.find((x) => x.anggota_id === r.id)
+          return <tr key={r.id}><td className="wrap"><b>{r.nama}</b></td><td className="wrap">{kn(r.kelompok_id)}</td><td><code>{r.username || r.no_anggota}</code></td>
+            <td>{k?.sandi ? <code>{lihatSemua ? k.sandi : '••••••••'}</code> : <span className="sub">belum tercatat</span>}</td>
+            <td className="sub">{k ? `${new Date(k.diperbarui).toLocaleDateString('id-ID')} • ${k.oleh}` : '-'}</td></tr> })}
+          {!rows.some((r) => r.user_id) && <tr><td colSpan={5} className="sub">Belum ada anggota yang memiliki akun.</td></tr>}</tbody></table></div>
+      <div className="sub" style={{ marginTop: 10 }}>Kata sandi hanya tercatat untuk akun yang dibuat/diatur ulang admin atau diganti anggota setelah fitur ini aktif. Atur ulang kata sandi untuk mencatat yang belum tercatat.</div>
     </Modal>}
   </>)
 }

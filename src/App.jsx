@@ -11,6 +11,7 @@ import Tagihan from './pages/Tagihan'
 import Laporan from './pages/Laporan'
 import Simpanan from './pages/Simpanan'
 import Pengaturan from './pages/Pengaturan'
+import PengaturanAnggota from './pages/PengaturanAnggota'
 import Portal from './pages/Portal'
 
 const Ctx = createContext(null)
@@ -23,7 +24,7 @@ const MENU_ADMIN = [
   ['Laporan', [['/laporan', 'printer', 'Cetak Laporan', '#a78bfa']]],
   ['Sistem', [['/pengaturan', 'sliders', 'Pengaturan', '#94a3b8']]],
 ]
-const MENU_ANGGOTA = [['Menu', [['/', 'home', 'Simpanan & Pinjaman Saya', '#2dd4bf']]]]
+const MENU_ANGGOTA = [['Menu', [['/', 'home', 'Dashboard', '#2dd4bf'], ['/pengaturan', 'sliders', 'Pengaturan', '#94a3b8']]]]
 const logoUrl = () => import.meta.env.BASE_URL + 'logo.jpeg'
 
 export default function App() {
@@ -66,7 +67,7 @@ export default function App() {
 
   return (
     <Ctx.Provider value={{ session, profile, cfg, admin, reload: loadProfile }}>
-      <div className="app" data-p={admin ? pathname : '/'}>
+      <div className="app" data-p={pathname}>
         <div className={'backdrop noprint' + (open ? ' show' : '')} onClick={() => setOpen(false)} />
         <aside className={'side noprint' + (open ? ' open' : '')} onClick={() => setOpen(false)}>
           <div className="brand"><div className="logo"><img src={logoUrl()} alt="" /></div><div><b>{nama}</b><small>Sistem Tagihan Simpan Pinjam</small></div></div>
@@ -94,7 +95,7 @@ export default function App() {
                 <Route path="/kelompok" element={<Kelompok />} /><Route path="/pinjaman" element={<Pinjaman />} />
                 <Route path="/tagihan" element={<Tagihan />} /><Route path="/simpanan" element={<Simpanan />} /><Route path="/laporan" element={<Laporan />} />
                 <Route path="/pengaturan" element={<Pengaturan />} />
-              </>) : <Route path="/" element={<Portal />} />}
+              </>) : <><Route path="/" element={<Portal />} /><Route path="/pengaturan" element={<PengaturanAnggota />} /></>}
               <Route path="*" element={<Navigate to="/" />} />
             </Routes>
           </div>

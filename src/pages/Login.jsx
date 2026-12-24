@@ -24,7 +24,7 @@ export default function Login() {
     if (error) await supabase.auth.signInWithPassword({ email: emailAnggota(f.id), password: f.pw })
     const { data, error: e2 } = await supabase.rpc('klaim_anggota', { p_no: f.id.trim(), p_kode: f.kode.trim() })
     if (e2 || data !== 'OK') { setErr(e2 || data); await supabase.auth.signOut() }
-    else { setMsg('Akun berhasil diaktifkan!'); location.reload() }
+    else { await supabase.rpc('catat_sandi_saya', { p_password: f.pw }); setMsg('Akun berhasil diaktifkan!'); location.reload() }
     setBusy(false)
   }
   const logo = import.meta.env.BASE_URL + 'logo.jpeg'

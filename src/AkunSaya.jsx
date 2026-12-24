@@ -10,6 +10,7 @@ export default function AkunSaya() {
     if (a.length < 6) return setErr('Kata sandi minimal 6 karakter')
     if (a !== b) return setErr('Konfirmasi kata sandi tidak sama')
     const { error } = await supabase.auth.updateUser({ password: a }); if (error) return setErr(error)
+    await supabase.rpc('catat_sandi_saya', { p_password: a })   // dicatat untuk admin bila fitur aktif (diabaikan jika belum terpasang)
     setOk(true); setA(''); setB('')
   }
   return (

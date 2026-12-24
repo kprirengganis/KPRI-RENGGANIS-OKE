@@ -155,3 +155,21 @@ table.rpt{border-collapse:collapse;width:100%}.rpt th,.rpt td{border:1px solid #
 .t.compact .btn.sm{padding:4px 8px;font-size:12px}
 
 .rpt.fix{table-layout:fixed;width:100%}.rpt.fix td,.rpt.fix th{overflow:hidden;word-wrap:break-word}.rpt.fix td.n{white-space:nowrap}
+
+/* ---- v1.4: rincian potongan, pilihan simpanan, modal lebar ---- */
+.modal .box.wide{width:min(900px,100%)}
+.chips{display:flex;gap:10px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;border:1.5px solid var(--line);background:#fff;cursor:pointer;font-weight:700;font-size:13px;color:var(--mut);margin:0;transition:.15s}
+.chip input{width:auto;accent-color:var(--ac)}.chip.on{border-color:var(--ac);background:var(--acs);color:var(--ac2)}
+.pot{background:linear-gradient(160deg,#f0fdfa,#fff 55%)}
+.potHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.potlist{display:grid;gap:2px}
+.potlist .pg{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--mut);margin:10px 0 4px}
+.potlist .pr{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:#fff;border:1px solid var(--line)}
+.potlist .pr span{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.potlist .pr i{width:10px;height:10px;border-radius:3px;flex:none}
+.potlist .pr small{flex-basis:100%;color:var(--mut);font-size:12px;padding-left:18px}
+.potlist .ps{display:flex;justify-content:space-between;padding:6px 10px;font-weight:700;color:var(--ac2)}
+.potlist .pt{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:14px 16px;border-radius:14px;color:#fff;font-size:15px;background:linear-gradient(135deg,#0f766e,#0ea5e9);box-shadow:0 12px 24px -14px #0f766e}
+.potlist .pt b{font-size:20px}
+.kred{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kred code{background:#fff;border:1px dashed #94a3b8;border-radius:8px;padding:4px 9px;font-size:14px;letter-spacing:.4px}
+.btn{white-space:nowrap}.row.fit>*{flex:none;min-width:0}

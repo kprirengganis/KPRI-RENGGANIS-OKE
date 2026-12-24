@@ -1,8 +1,8 @@
 import React from 'react'
 import Ic from './icons'
-export const Modal = ({ title, onClose, children }) => (
+export const Modal = ({ title, onClose, children, wide }) => (
   <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-    <div className="box">
+    <div className={'box' + (wide ? ' wide' : '')}>
       <div className="mhead"><h2>{title}</h2><button className="x" type="button" onClick={onClose} aria-label="Tutup"><Ic n="x" size={18} /></button></div>
       <div className="mbody">{children}</div>
     </div>
