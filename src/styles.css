@@ -173,3 +173,6 @@ table.rpt{border-collapse:collapse;width:100%}.rpt th,.rpt td{border:1px solid #
 .potlist .pt b{font-size:20px}
 .kred{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kred code{background:#fff;border:1px dashed #94a3b8;border-radius:8px;padding:4px 9px;font-size:14px;letter-spacing:.4px}
 .btn{white-space:nowrap}.row.fit>*{flex:none;min-width:0}
+
+.potgrid{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}.pot.lama{background:#fff}.pot.lama .pt{background:linear-gradient(135deg,#475569,#64748b);box-shadow:0 12px 24px -14px #475569}
+.potlist .pr b,.potlist .ps b{white-space:nowrap}

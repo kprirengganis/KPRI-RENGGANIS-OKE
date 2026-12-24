@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
 import { rp, rpf, periodeLabel } from '../lib/format'
-import { sum, sisaKali, pokokAngsuran, bungaAngsuran, pokokBulanIni, POKOK_TARGET } from '../lib/hitung'
+import { sum, sisaKali, pokokAngsuran, bungaAngsuran, POKOK_TARGET } from '../lib/hitung'
 import { Stat, Loading, Err } from '../ui'
 
 // Jenis saldo yang dapat ditampilkan (diatur admin di Pengaturan): [label, ikon, warna kartu]
@@ -13,19 +13,44 @@ const WARNA = { pokok: '#14b8a6', wajib: '#6366f1', hari_raya: '#f59e0b', suka: 
 const JL = { USP1: 'USP I', USP2: 'USP II', ISIDENTIL: 'Isidentil' }
 const pad = (n) => String(n).padStart(2, '0')
 
-// Potongan bulan berjalan: memakai tagihan FINAL bulan ini bila sudah ada; jika belum, dihitung sebagai perkiraan dari data anggota
-export function hitungPotongan({ a, it, tp, pj, t, target, now = new Date() }) {
-  const bulan = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`
-  const tf = t.find((x) => x.periode === bulan)
-  if (tf) {
-    const i = it.find((y) => y.tagihan_id === tf.id) || {}
-    return { bulan, resmi: true, simp: Object.fromEntries(SIMP.map((k) => [k, Number(i[k]) || 0])),
-      loans: tp.filter((y) => y.tagihan_id === tf.id).map((l) => ({ jenis: l.jenis, ke: l.ke, tenor: pj.find((p) => p.id === l.pinjaman_id)?.tenor, pokok: Number(l.pokok), bunga: Number(l.bunga) })) }
-  }
-  if (!a.aktif) return { bulan, resmi: false, simp: {}, loans: [] }
-  return { bulan, resmi: false,
-    simp: { pokok: pokokBulanIni(a, sum(it, (x) => x.pokok), target), wajib: Number(a.wajib) || 0, hari_raya: Number(a.hari_raya) || 0, suka: Number(a.suka) || 0 },
-    loans: pj.filter((p) => p.status === 'aktif' && p.angsuran_ke_terakhir < p.tenor).map((p) => ({ jenis: p.jenis, ke: p.angsuran_ke_terakhir + 1, tenor: p.tenor, pokok: pokokAngsuran(p), bunga: bungaAngsuran(p) })) }
+// Potongan mengikuti TAGIHAN BULANAN yang dibuat admin (bukan kalender): tagihan terbaru dan sebelumnya.
+// Utama: fungsi database potongan_saya (menyertakan tagihan draft bila diizinkan). Cadangan: tagihan final yang terlihat oleh anggota.
+const pickSimp = (i = {}) => Object.fromEntries(SIMP.map((k) => [k, Number(i[k]) || 0]))
+export function potonganDariLokal({ it, tp, pj, t }) {
+  return t.filter((x) => it.some((y) => y.tagihan_id === x.id)).slice(0, 2).map((x) => ({ periode: x.periode, status: 'final',
+    simp: pickSimp(it.find((y) => y.tagihan_id === x.id)),
+    loans: tp.filter((y) => y.tagihan_id === x.id).map((l) => ({ jenis: l.jenis, ke: l.ke, tenor: pj.find((p) => p.id === l.pinjaman_id)?.tenor, pokok: Number(l.pokok), bunga: Number(l.bunga) })) }))
+}
+const normal = (r) => r.map((x) => ({ periode: x.periode, status: x.status, simp: pickSimp(x.simp || {}),
+  loans: (x.loans || []).map((l) => ({ jenis: l.jenis, ke: l.ke, tenor: l.tenor, pokok: Number(l.pokok), bunga: Number(l.bunga) })) }))
+
+function KartuPotongan({ p, chip }) {
+  const simpRows = SIMP.filter((k) => p.simp[k] > 0)
+  const totSimp = sum(simpRows, (k) => p.simp[k]), totAng = sum(p.loans, (l) => l.pokok + l.bunga), total = totSimp + totAng
+  const seg = [...simpRows.map((k) => ({ v: p.simp[k], c: WARNA[k] })), { v: sum(p.loans, (l) => l.pokok), c: WARNA.angsuran }, { v: sum(p.loans, (l) => l.bunga), c: WARNA.bunga }].filter((x) => x.v > 0)
+  const final = p.status === 'final'
+  return (
+    <div className={'card pot' + (chip === 'Sebelumnya' ? ' lama' : '')}>
+      <div className="potHead"><div><h2 style={{ margin: 0 }}>Potongan {periodeLabel(p.periode)}</h2>
+        <div className="sub">Rincian potongan sesuai tagihan bulanan</div></div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {chip && <span className={'badge ' + (chip === 'Terbaru' ? 'blue' : '')}>{chip}</span>}
+          <span className={'badge ' + (final ? 'ok' : 'warn')}>{final ? 'Resmi' : 'Sementara'}</span></div></div>
+      {total === 0 ? <div className="sub" style={{ padding: '14px 0' }}>Tidak ada potongan pada tagihan ini.</div> : <>
+        <div className="split" style={{ margin: '14px 0' }}>{seg.map((s, i) => <i key={i} style={{ width: `${(s.v / total) * 100}%`, background: s.c }} />)}</div>
+        <div className="potlist">
+          {simpRows.length > 0 && <div className="pg">Simpanan</div>}
+          {simpRows.map((k) => <div className="pr" key={k}><span><i style={{ background: WARNA[k] }} />{LABEL[k]}</span><b>{rpf(p.simp[k])}</b></div>)}
+          {simpRows.length > 0 && <div className="ps"><span>Jumlah potongan simpanan</span><b>{rpf(totSimp)}</b></div>}
+          {p.loans.length > 0 && <div className="pg">Angsuran Pinjaman</div>}
+          {p.loans.map((l, i) => <div className="pr" key={i}><span><i style={{ background: WARNA.angsuran }} />{JL[l.jenis] || l.jenis} • angsuran ke-{l.ke}{l.tenor ? `/${l.tenor}` : ''}
+            <small>pokok {rp(l.pokok)} + bunga {rp(l.bunga)}</small></span><b>{rpf(l.pokok + l.bunga)}</b></div>)}
+          {p.loans.length > 0 && <div className="ps"><span>Jumlah angsuran pinjaman</span><b>{rpf(totAng)}</b></div>}
+          <div className="pt"><span>TOTAL POTONGAN</span><b>{rpf(total)}</b></div>
+        </div></>}
+      {!final && <div className="sub" style={{ marginTop: 10 }}>Tagihan ini sudah dibuat pengurus tetapi belum difinalkan, sehingga angkanya masih dapat berubah.</div>}
+    </div>
+  )
 }
 
 export default function Portal() {
@@ -40,14 +65,16 @@ export default function Portal() {
         supabase.from('tagihan_pinjaman').select('*').eq('anggota_id', profile.anggota_id),
         supabase.from('tagihan').select('*').eq('status', 'final').order('periode', { ascending: false })])
       for (const r of [a, pj, it, tp, t]) if (r.error) throw r.error
-      setD({ a: a.data, pj: pj.data, it: it.data, tp: tp.data, t: t.data })
+      const rp2 = await supabase.rpc('potongan_saya', { p_jumlah: 2 })
+      const pot = !rp2.error && Array.isArray(rp2.data) ? normal(rp2.data) : potonganDariLokal({ it: it.data, tp: tp.data, pj: pj.data, t: t.data })
+      setD({ a: a.data, pj: pj.data, it: it.data, tp: tp.data, t: t.data, pot })
     } catch (e) { setErr(e) }
   })() }, [profile.anggota_id])
 
   if (!profile.anggota_id) return <div className="card"><h1>Akun belum terhubung</h1><p>Akun Anda belum ditautkan ke data anggota. Hubungi pengurus koperasi untuk mendapatkan kode aktivasi.</p></div>
   if (err) return <Err e={err} />
   if (!d) return <Loading />
-  const { a, pj, it, tp, t } = d
+  const { a, pj, it, tp, t, pot } = d
   const target = Number(cfg.pokok_total) || POKOK_TARGET
   const tampil = (cfg.simpanan_tampil ?? Object.keys(JENIS).join(',')).split(',').filter((k) => JENIS[k])
   const saldo = (k) => (Number(a['saldo_awal_' + k]) || 0) + sum(it, (x) => x[k])
@@ -55,11 +82,6 @@ export default function Portal() {
   const riwayat = t.map((x) => { const i = it.find((y) => y.tagihan_id === x.id); const l = tp.filter((y) => y.tagihan_id === x.id)
     const simp = sum(SIMP, (k) => i?.[k]); const ang = sum(l, (y) => y.pokok + y.bunga)
     return { x, simp, ang, total: simp + ang } }).filter((r) => r.total > 0 || it.some((y) => y.tagihan_id === r.x.id))
-
-  const P = hitungPotongan({ a, it, tp, pj, t, target })
-  const simpRows = SIMP.filter((k) => P.simp[k] > 0)
-  const totSimp = sum(simpRows, (k) => P.simp[k]), totAng = sum(P.loans, (l) => l.pokok + l.bunga), total = totSimp + totAng
-  const seg = [...simpRows.map((k) => ({ v: P.simp[k], c: WARNA[k] })), { v: sum(P.loans, (l) => l.pokok), c: WARNA.angsuran }, { v: sum(P.loans, (l) => l.bunga), c: WARNA.bunga }].filter((x) => x.v > 0)
 
   return (<>
     <div className="top"><div><h1>Halo, {a.nama} 👋</h1><div className="sub">No. Anggota {a.no_anggota} • {a.kelompok?.nama || '-'}</div></div></div>
@@ -70,24 +92,9 @@ export default function Portal() {
         {tampil.length > 1 && <Stat l="Total Simpanan" v={rpf(sum(tampil, saldo))} d="Saldo awal + setoran tagihan final" icon="trend" c="emr" />}
       </div></>}
 
-    <div className="card pot" style={{ marginTop: 18 }}>
-      <div className="potHead"><div><h2 style={{ margin: 0 }}>Rincian Potongan Bulan {periodeLabel(P.bulan)}</h2>
-        <div className="sub">Jumlah yang dipotong dari gaji bulan berjalan</div></div>
-        <span className={'badge ' + (P.resmi ? 'ok' : 'warn')}>{P.resmi ? 'Resmi' : 'Perkiraan'}</span></div>
-      {total === 0 ? <div className="sub" style={{ padding: '14px 0' }}>Tidak ada potongan pada bulan ini.</div> : <>
-        <div className="split" style={{ margin: '14px 0' }}>{seg.map((s, i) => <i key={i} style={{ width: `${(s.v / total) * 100}%`, background: s.c }} />)}</div>
-        <div className="potlist">
-          {simpRows.length > 0 && <div className="pg">Simpanan</div>}
-          {simpRows.map((k) => <div className="pr" key={k}><span><i style={{ background: WARNA[k] }} />{LABEL[k]}</span><b>{rpf(P.simp[k])}</b></div>)}
-          {simpRows.length > 0 && <div className="ps"><span>Jumlah potongan simpanan</span><b>{rpf(totSimp)}</b></div>}
-          {P.loans.length > 0 && <div className="pg">Angsuran Pinjaman</div>}
-          {P.loans.map((l, i) => <div className="pr" key={i}><span><i style={{ background: WARNA.angsuran }} />{JL[l.jenis] || l.jenis} • angsuran ke-{l.ke}{l.tenor ? `/${l.tenor}` : ''}
-            <small>pokok {rp(l.pokok)} + bunga {rp(l.bunga)}</small></span><b>{rpf(l.pokok + l.bunga)}</b></div>)}
-          {P.loans.length > 0 && <div className="ps"><span>Jumlah angsuran pinjaman</span><b>{rpf(totAng)}</b></div>}
-          <div className="pt"><span>TOTAL POTONGAN</span><b>{rpf(total)}</b></div>
-        </div></>}
-      {!P.resmi && <div className="sub" style={{ marginTop: 10 }}>Tagihan bulan ini belum difinalkan pengurus, sehingga angka di atas adalah perkiraan dari data simpanan dan pinjaman Anda dan dapat berubah.</div>}
-    </div>
+    <h2 style={{ marginTop: 22 }}>Rincian Potongan Tagihan</h2>
+    {pot.length === 0 ? <div className="card sub">Belum ada tagihan bulanan yang dibuat pengurus untuk Anda.</div>
+      : <div className="grid potgrid">{pot.map((p, i) => <KartuPotongan key={p.periode} p={p} chip={pot.length > 1 ? (i === 0 ? 'Terbaru' : 'Sebelumnya') : null} />)}</div>}
 
     {a.pokok_tenor && tampil.includes('pokok') ? (() => { const tk = saldo('pokok'), pct = Math.min(100, (tk / target) * 100)
       return <div className="card" style={{ marginTop: 14 }}><div className="top" style={{ marginBottom: 8 }}><b>Simpanan Pokok Anggota Baru</b><span className={'badge ' + (tk >= target ? 'ok' : 'warn')}>{tk >= target ? 'Lunas' : a.pokok_tenor === 1 ? 'Bayar langsung' : `Cicil ${a.pokok_tenor}x`}</span></div>
