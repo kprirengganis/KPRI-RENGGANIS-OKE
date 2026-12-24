@@ -5,6 +5,7 @@ import { listPeriode, loadTagihan, loadPokokTerbayar } from '../lib/data'
 import { rp, rpf, periodeLabel } from '../lib/format'
 import { pokokAngsuran, bungaAngsuran, totalAnggota, sum, pokokBulanIni, POKOK_TARGET } from '../lib/hitung'
 import { Err, Loading } from '../ui'
+import Ic from '../icons'
 
 const KOL = ['pokok', 'wajib', 'hari_raya', 'suka', 'swp', 'kesehatan', 'voucher']
 const NAMA = { pokok: 'Pokok', wajib: 'Wajib', hari_raya: 'Hari Raya', suka: 'Suka', swp: 'SWP', kesehatan: 'Kesehatan', voucher: 'Voucher' }
@@ -109,14 +110,14 @@ export default function Tagihan() {
     if (!data) return <><Err e={err} /><Loading /></>
     const final = data.tagihan.status === 'final'
     return (<>
-      <div className="top"><div><button className="btn sm" onClick={() => { setSel(null); setData(null); setInfo('') }}>← Kembali</button>
+      <div className="top"><div><button className="btn sm" onClick={() => { setSel(null); setData(null); setInfo('') }}><Ic n="arrowleft" size={14} />Kembali</button>
         <h1 style={{ marginTop: 10 }}>Tagihan {periodeLabel(data.tagihan.periode)} <span className={'badge ' + (final ? 'ok' : 'warn')}>{data.tagihan.status}</span></h1>
         <div className="sub">Total: <b>{rpf(data.total)}</b></div></div>
         <div className="row fit">
-          {final ? <button className="btn pri" disabled={busy} onClick={bukaKembali}>✏️ Buka Kembali untuk Diedit</button> : <>
-            <button className="btn" disabled={busy} onClick={sinkron}>↻ Sinkronkan Anggota & Pinjaman</button>
+          {final ? <button className="btn pri" disabled={busy} onClick={bukaKembali}><Ic n="pencil" size={16} />Buka Kembali untuk Diedit</button> : <>
+            <button className="btn" disabled={busy} onClick={sinkron}><Ic n="refresh" size={16} />Sinkronkan Anggota & Pinjaman</button>
             <button className="btn bad" disabled={busy} onClick={hapus}>Hapus Draft</button>
-            <button className="btn pri" disabled={busy} onClick={finalkan}>✔ Finalkan Tagihan</button></>}
+            <button className="btn pri" disabled={busy} onClick={finalkan}><Ic n="check" size={16} />Finalkan Tagihan</button></>}
         </div></div>
       <Err e={err} />{info && <div className="okm">{info}</div>}
       {final ? <div className="okm">Tagihan sudah final dan terlihat oleh anggota di portal. Ada yang keliru? Klik <b>Buka Kembali untuk Diedit</b>.</div>
@@ -124,7 +125,7 @@ export default function Tagihan() {
       {data.groups.map((g) => (<div key={g.k.id} style={{ marginBottom: 16 }}><h2>{g.k.nama} <span className="sub">— {rpf(g.total)}</span></h2>
         <div className="tw"><table className="t"><thead><tr><th>Nama</th>{KOL.map((k) => <th key={k} className="r">{NAMA[k]}</th>)}<th className="r">Total</th></tr></thead>
           <tbody>{g.members.map((m) => (<React.Fragment key={m.a.id}>
-            <tr><td><b>{m.a.nama}</b> {m.a.status_pegawai === 'PPPK' && <span className="badge warn">PPPK</span>}</td>{KOL.map((k) => <td key={k} className="r">{final ? rp(m.item[k]) : <input type="number" defaultValue={m.item[k]} onBlur={(e) => Number(e.target.value) !== Number(m.item[k]) && editItem(m, k, e.target.value)} />}</td>)}<td className="r"><b>{rp(m.total)}</b></td></tr>
+            <tr><td><b>{m.a.nama}</b> {m.a.status_pegawai === 'PPPK' && <span className="badge vio">PPPK</span>}</td>{KOL.map((k) => <td key={k} className="r">{final ? rp(m.item[k]) : <input type="number" defaultValue={m.item[k]} onBlur={(e) => Number(e.target.value) !== Number(m.item[k]) && editItem(m, k, e.target.value)} />}</td>)}<td className="r"><b>{rp(m.total)}</b></td></tr>
             {m.pinj.map((r) => <tr key={r.id} style={{ background: '#f8fafc' }}><td colSpan={3}>↳ {r.jenis} • angsuran ke-{r.ke}/{r.master?.tenor}</td><td className="r" colSpan={2}>Pokok {final ? rp(r.pokok) : <input type="number" defaultValue={r.pokok} onBlur={(e) => editTp(r, 'pokok', e.target.value)} />}</td><td className="r" colSpan={2}>Bunga {final ? rp(r.bunga) : <input type="number" defaultValue={r.bunga} onBlur={(e) => editTp(r, 'bunga', e.target.value)} />}</td><td></td><td className="r">{rp(r.pokok + r.bunga)}</td></tr>)}
           </React.Fragment>))}</tbody></table></div></div>))}
     </>)
@@ -133,7 +134,7 @@ export default function Tagihan() {
     <div className="top"><div><h1>Tagihan Bulanan</h1><div className="sub">Buat tagihan otomatis dari data anggota & pinjaman aktif</div></div></div>
     <Err e={err} />
     <div className="card row" style={{ marginBottom: 14 }}><div><label>Buat tagihan periode</label><input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} /></div>
-      <div className="fit"><button className="btn pri" disabled={busy} onClick={generate}>{busy ? 'Memproses…' : '⚡ Buat Tagihan Otomatis'}</button></div></div>
+      <div className="fit"><button className="btn pri" disabled={busy} onClick={generate}>{busy ? 'Memproses…' : <><Ic n="bolt" size={16} />Buat Tagihan Otomatis</>}</button></div></div>
     <div className="tw"><table className="t"><thead><tr><th>Periode</th><th>Status</th><th></th></tr></thead>
       <tbody>{list.map((p) => <tr key={p.id}><td><b>{periodeLabel(p.periode)}</b></td><td><span className={'badge ' + (p.status === 'final' ? 'ok' : 'warn')}>{p.status}</span></td>
         <td className="r"><button className="btn sm" onClick={() => open(p.id)}>{p.status === 'final' ? 'Lihat / Edit' : 'Edit'}</button></td></tr>)}

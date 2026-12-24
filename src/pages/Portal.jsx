@@ -35,9 +35,9 @@ export default function Portal() {
     <div className="top"><div><h1>Halo, {a.nama} 👋</h1><div className="sub">No. Anggota {a.no_anggota} • {a.kelompok?.nama || '-'}</div></div></div>
     <h2>Saldo Simpanan</h2>
     <div className="grid g4">
-      <Stat l="Simpanan Pokok" v={rpf(saldo('pokok'))} /><Stat l="Simpanan Wajib" v={rpf(saldo('wajib'))} />
-      <Stat l="Simpanan Hari Raya" v={rpf(saldo('hari_raya'))} /><Stat l="Simpanan Suka" v={rpf(saldo('suka'))} />
-      <Stat l="Total Simpanan" v={rpf(saldo('pokok') + saldo('wajib') + saldo('hari_raya') + saldo('suka'))} d="Saldo awal + setoran tagihan final" /></div>
+      <Stat l="Simpanan Pokok" v={rpf(saldo('pokok'))} icon="coins" c="teal" /><Stat l="Simpanan Wajib" v={rpf(saldo('wajib'))} icon="shield" c="ind" />
+      <Stat l="Simpanan Hari Raya" v={rpf(saldo('hari_raya'))} icon="calendar" c="amb" /><Stat l="Simpanan Manasuka" v={rpf(saldo('suka'))} icon="layers" c="pink" />
+      <Stat icon="trend" c="emr" l="Total Simpanan" v={rpf(saldo('pokok') + saldo('wajib') + saldo('hari_raya') + saldo('suka'))} d="Saldo awal + setoran tagihan final" /></div>
     {a.pokok_tenor ? (() => { const tg = Number(cfg.pokok_total) || 500000, tk = Number(a.saldo_awal_pokok) + sum(it, (x) => x.pokok), pct = Math.min(100, (tk / tg) * 100)
       return <div className="card" style={{ marginTop: 14 }}><div className="top" style={{ marginBottom: 8 }}><b>Simpanan Pokok Anggota Baru</b><span className={'badge ' + (tk >= tg ? 'ok' : 'warn')}>{tk >= tg ? 'Lunas' : a.pokok_tenor === 1 ? 'Bayar langsung' : `Cicil ${a.pokok_tenor}x`}</span></div>
         <div className="bar"><i style={{ width: `${pct}%` }} /></div><div className="sub" style={{ marginTop: 6 }}>Terkumpul {rpf(tk)} dari {rpf(tg)}{tk < tg && ` • sisa ${rpf(tg - tk)}`}</div></div> })() : null}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { supabase } from './lib/supabase'
 import { Err } from './ui'
+import Ic from './icons'
 // Ganti kata sandi milik sendiri (admin maupun anggota)
 export default function AkunSaya() {
   const [a, setA] = useState(''); const [b, setB] = useState(''); const [err, setErr] = useState(null); const [ok, setOk] = useState(false)
@@ -13,7 +14,7 @@ export default function AkunSaya() {
   }
   return (
     <form className="card f2" onSubmit={simpan} style={{ maxWidth: 720, marginTop: 16 }}>
-      <div className="full"><h2 style={{ margin: 0 }}>🔑 Ganti Kata Sandi Saya</h2></div>
+      <div className="full"><h2 style={{ margin: 0 }}><Ic n="key" size={17} /> Ganti Kata Sandi Saya</h2></div>
       <div><label>Kata sandi baru</label><input type="password" value={a} onChange={(e) => setA(e.target.value)} autoComplete="new-password" /></div>
       <div><label>Ulangi kata sandi baru</label><input type="password" value={b} onChange={(e) => setB(e.target.value)} autoComplete="new-password" /></div>
       <div className="full"><Err e={err} />{ok && <div className="okm">Kata sandi berhasil diganti.</div>}<button className="btn pri">Simpan Kata Sandi</button></div>

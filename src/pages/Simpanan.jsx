@@ -6,6 +6,7 @@ import { sum } from '../lib/hitung'
 import { unduhExcel } from '../lib/excel'
 import Kop, { Sg, Terb } from '../Kop'
 import { Err, Loading } from '../ui'
+import Ic from '../icons'
 
 export const JENIS = { pokok: 'Simpanan Pokok', wajib: 'Simpanan Wajib', hari_raya: 'Simpanan Hari Raya', suka: 'Simpanan Manasuka' }
 const KEYS = Object.keys(JENIS)
@@ -89,8 +90,8 @@ export default function Simpanan() {
   return (<>
     <style>{`@media print{@page{size:${size};margin:8mm}}`}</style>
     <div className="top noprint"><div><h1>Rekap Simpanan</h1><div className="sub">Total simpanan seluruh anggota dari tagihan yang sudah final, ditambah saldo awal</div></div>
-      <div className="row fit"><button className="btn" onClick={() => unduhExcel(ref.current, nama, { kertas, sheetName: 'Simpanan' })}>📗 Unduh Excel</button>
-        <button className="btn pri" onClick={() => window.print()}>🖨️ Cetak / PDF</button></div></div>
+      <div className="row fit"><button className="btn xls" onClick={() => unduhExcel(ref.current, nama, { kertas, sheetName: 'Simpanan' })}><Ic n="sheet" size={16} />Unduh Excel</button>
+        <button className="btn pri" onClick={() => window.print()}><Ic n="printer" size={16} />Cetak / PDF</button></div></div>
     <div className="card row noprint" style={{ marginBottom: 14 }}>
       <div><label>Jenis Simpanan</label><select value={jenis} onChange={(e) => setJenis(e.target.value)}>{KEYS.map((k) => <option key={k} value={k}>{JENIS[k]}</option>)}<option value="semua">Semua jenis (ringkasan)</option></select></div>
       <div><label>Tahun</label><select value={tahun} onChange={(e) => setTahun(Number(e.target.value))}>{tahunList.map((t) => <option key={t}>{t}</option>)}</select></div>
@@ -98,7 +99,7 @@ export default function Simpanan() {
       <div><label>Sampai bulan</label><select value={sampai} onChange={(e) => ubahSampai(e.target.value)}>{BULAN.map((b, i) => <option key={b} value={i + 1}>{b}</option>)}</select></div>
       <div><label>Status Pegawai</label><select value={st} onChange={(e) => setSt(e.target.value)}><option value="">PNS + PPPK</option><option value="PNS">PNS</option><option value="PPPK">PPPK</option></select></div>
       <div><label>Kertas</label><select value={kertas} onChange={(e) => setKertas(e.target.value)}><option>A4</option><option value="F4">F4 / Folio</option></select></div>
-      <div className="fit"><button className="btn" onClick={() => { setDari(1); setSampai(12) }}>Satu tahun penuh</button></div></div>
+      <div className="fit"><button className="btn xls" onClick={() => { setDari(1); setSampai(12) }}>Satu tahun penuh</button></div></div>
     {!data.fin.length && <div className="err noprint">Belum ada tagihan berstatus final, jadi setoran periode masih kosong. Saldo hanya berisi saldo awal anggota.</div>}
     <div ref={ref}><SimpananReport rows={rows} jenis={jenis} tahun={tahun} dari={dari} sampai={sampai} st={st} cfg={cfg} tgl={isoHariIni()} /></div>
   </>)

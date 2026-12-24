@@ -5,6 +5,7 @@ import { useAuth } from '../App'
 import { rp } from '../lib/format'
 import { pokokCicilan, pokokTerkumpul, sisaPokok, POKOK_TARGET } from '../lib/hitung'
 import { Modal, Field, Err } from '../ui'
+import Ic from '../icons'
 
 const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const KOSONG = () => ({ no_anggota: '', nama: '', kelompok_id: '', aktif: true, status_pegawai: 'PNS', tgl_masuk: hariIni(), pokok_tenor: '10',
@@ -69,19 +70,19 @@ export default function Anggota() {
   const terk = m ? pokokTerkumpul(m, terbayar[m.id]) : 0
   return (<>
     <div className="top"><div><h1>Data Anggota</h1><div className="sub">{rows.length} anggota terdaftar</div></div>
-      <button className="btn pri" onClick={() => buka(KOSONG())}>+ Tambah Anggota</button></div>
+      <button className="btn pri" onClick={() => buka(KOSONG())}><Ic n="plus" size={16} />Tambah Anggota</button></div>
     {!m && <Err e={err} />}
-    <div className="row" style={{ marginBottom: 12 }}><input placeholder="🔍 Cari nama / no. anggota" value={q} onChange={(e) => setQ(e.target.value)} />
+    <div className="row" style={{ marginBottom: 12 }}><div className="sbox"><Ic n="search" size={16} /><input placeholder="Cari nama / no. anggota" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <select value={fs} onChange={(e) => setFs(e.target.value)}><option value="">PNS + PPPK</option><option value="PNS">PNS</option><option value="PPPK">PPPK</option></select>
       <select value={fk} onChange={(e) => setFk(e.target.value)}><option value="">Semua kelompok</option>{kel.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>
     <div className="tw"><table className="t compact"><thead><tr><th>No. Anggota</th><th>Nama</th><th>Status</th><th>Kelompok</th><th className="r">Pokok</th><th className="r">Wajib</th><th className="r">Hr. Raya</th><th className="r">Suka</th><th>Akun</th><th className="sticky"></th></tr></thead>
       <tbody>{view.map((r) => { const tk = pokokTerkumpul(r, terbayar[r.id])
         return <tr key={r.id}><td>{r.no_anggota}</td><td className="wrap"><b>{r.nama}</b> {!r.aktif && <span className="badge">nonaktif</span>}</td>
-        <td><span className={'badge ' + (r.status_pegawai === 'PPPK' ? 'warn' : 'ok')}>{r.status_pegawai}</span></td><td className="wrap">{kn(r.kelompok_id)}</td>
+        <td><span className={'badge ' + (r.status_pegawai === 'PPPK' ? 'vio' : 'blue')}>{r.status_pegawai}</span></td><td className="wrap">{kn(r.kelompok_id)}</td>
         <td className="r pk"><b>{rp(tk)}</b>{tk >= target ? <div><span className="badge ok">Lunas</span></div> : r.pokok_tenor ? <div><small>{r.pokok_tenor === 1 ? 'langsung' : `cicil ${r.pokok_tenor}x`}</small></div> : null}</td>
         <td className="r">{rp(r.wajib)}</td><td className="r">{rp(r.hari_raya)}</td><td className="r">{rp(r.suka)}</td>
         <td>{r.user_id ? <span className="badge ok">aktif</span> : <span className="badge warn">belum</span>}</td>
-        <td className="sticky"><button className="btn sm" onClick={() => buka(r)}>Ubah</button> <button className="btn sm bad" onClick={() => del(r)}>Hapus</button></td></tr> })}</tbody></table></div>
+        <td className="sticky"><button className="btn sm" onClick={() => buka(r)}><Ic n="pencil" size={13} />Ubah</button> <button className="btn sm bad" onClick={() => del(r)}><Ic n="trash" size={13} /></button></td></tr> })}</tbody></table></div>
     {m && <Modal title={m.id ? 'Ubah Anggota' : 'Tambah Anggota'} onClose={() => setM(null)}>
       <form onSubmit={save} className="f2">
         <Field label="No. Anggota (juga username login)"><input value={m.no_anggota} onChange={set('no_anggota')} required /></Field>
@@ -102,7 +103,7 @@ export default function Anggota() {
         <Err e={err} />
         <div className="full"><button className="btn pri">Simpan Data Anggota</button></div></form>
       {m.id && <div className="card" style={{ background: '#f8fafc', marginTop: 14 }}>
-        <h2>🔐 Akun Login Anggota</h2>
+        <h2><Ic n="lock" size={17} /> Akun Login Anggota</h2>
         <div className="sub" style={{ marginBottom: 8 }}>Username = No. Anggota: <b>{m.no_anggota}</b> (ubah di kolom No. Anggota lalu simpan). Status akun: <b>{m.user_id ? 'sudah punya akun' : 'belum punya akun'}</b></div>
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <div><label>{m.user_id ? 'Kata sandi baru (min. 6 karakter)' : 'Kata sandi awal (min. 6 karakter)'}</label><input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="ketik kata sandi" autoComplete="off" /></div>

@@ -4,6 +4,7 @@ import { useAuth } from '../App'
 import { rp } from '../lib/format'
 import { pokokAngsuran, bungaAngsuran } from '../lib/hitung'
 import { Modal, Field, Err } from '../ui'
+import Ic from '../icons'
 
 export default function Pinjaman() {
   const { cfg } = useAuth()
@@ -26,8 +27,8 @@ export default function Pinjaman() {
   const del = async (r) => { if (!confirm('Hapus pinjaman ini?')) return; const { error } = await supabase.from('pinjaman').delete().eq('id', r.id); setErr(error); load() }
   return (<>
     <div className="top"><div><h1>Pinjaman</h1><div className="sub">USP I, USP II, dan Isidentil</div></div>
-      <button className="btn pri" onClick={() => setM({ anggota_id: ang[0]?.id || '', jenis: 'USP1', plafon: '', tenor: '', bunga_persen: cfg.bunga_persen ?? 1.25, tgl_mulai: '', angsuran_ke_terakhir: 0, status: 'aktif' })}>+ Pinjaman Baru</button></div>
-    <Err e={err} /><input placeholder="🔍 Cari nama anggota" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 12 }} />
+      <button className="btn pri" onClick={() => setM({ anggota_id: ang[0]?.id || '', jenis: 'USP1', plafon: '', tenor: '', bunga_persen: cfg.bunga_persen ?? 1.25, tgl_mulai: '', angsuran_ke_terakhir: 0, status: 'aktif' })}><Ic n="plus" size={16} />Pinjaman Baru</button></div>
+    <Err e={err} /><div className="sbox" style={{ marginBottom: 12 }}><Ic n="search" size={16} /><input placeholder="Cari nama anggota" value={q} onChange={(e) => setQ(e.target.value)} /></div>
     <div className="tw"><table className="t"><thead><tr><th>Anggota</th><th>Jenis</th><th className="r">Plafon</th><th className="r">Tenor</th><th className="r">Pokok/bln</th><th className="r">Bunga/bln</th><th>Progres</th><th>Status</th><th></th></tr></thead>
       <tbody>{view.map((r) => <tr key={r.id}><td><b>{nm(r.anggota_id)}</b></td><td>{r.jenis}</td><td className="r">{rp(r.plafon)}</td><td className="r">{r.tenor}x</td>
         <td className="r">{rp(pokokAngsuran(r))}</td><td className="r">{rp(bungaAngsuran(r))}</td>

@@ -25,7 +25,7 @@ export function bangunWorkbook(ExcelJS, root, { kertas = 'A4', sheetName = 'Lapo
   const wb = new ExcelJS.Workbook(); wb.creator = 'KPRI RENGGANIS'; wb.created = new Date()
   const ws = wb.addWorksheet(sheetName.slice(0, 31), {
     views: [{ showGridLines: false }],
-    pageSetup: { orientation: 'landscape', paperSize: kertas === 'F4' ? 14 : 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+    pageSetup: { orientation: 'landscape', paperSize: kertas === 'F4' ? 14 : 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
       margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } },
   })
   const logoId = logo ? wb.addImage({ buffer: logo, extension: 'jpeg' }) : null

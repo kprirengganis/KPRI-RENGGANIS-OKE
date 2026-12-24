@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { supabase, emailAnggota } from '../lib/supabase'
+import Ic from '../icons'
 import { Err } from '../ui'
 
 export default function Login() {
@@ -26,19 +27,32 @@ export default function Login() {
     else { setMsg('Akun berhasil diaktifkan!'); location.reload() }
     setBusy(false)
   }
+  const logo = import.meta.env.BASE_URL + 'logo.jpeg'
   return (
-    <div className="login"><div className="card">
-      <div style={{ textAlign: 'center' }}><div style={{ fontSize: 40 }}>🏦</div><h1>KPRI RENGGANIS</h1>
-        <div className="sub">Sistem Informasi Simpan Pinjam</div></div>
-      <div className="tabs"><button className={tab === 'masuk' ? 'on' : ''} onClick={() => setTab('masuk')}>Masuk</button>
-        <button className={tab === 'aktif' ? 'on' : ''} onClick={() => setTab('aktif')}>Aktivasi Anggota</button></div>
-      <form onSubmit={tab === 'masuk' ? masuk : aktivasi} className="grid">
-        <div><label>{tab === 'masuk' ? 'No. Anggota (atau email admin)' : 'No. Anggota'}</label><input value={f.id} onChange={set('id')} required autoFocus /></div>
-        {tab === 'aktif' && <div><label>Kode Aktivasi (dari pengurus)</label><input value={f.kode} onChange={set('kode')} required /></div>}
-        <div><label>{tab === 'aktif' ? 'Buat Kata Sandi' : 'Kata Sandi'}</label><input type="password" value={f.pw} onChange={set('pw')} required /></div>
-        <Err e={err} />{msg && <div className="okm">{msg}</div>}
-        <button className="btn pri" disabled={busy}>{busy ? 'Memproses…' : tab === 'masuk' ? 'Masuk' : 'Aktifkan Akun'}</button>
-      </form>
-    </div></div>
+    <div className="login">
+      <section className="hero">
+        <div className="lg"><img src={logo} alt="Logo KPRI" /></div>
+        <h1>KPRI RENGGANIS</h1>
+        <p>Sistem informasi simpan pinjam koperasi: tagihan bulanan, simpanan, dan pinjaman anggota dalam satu aplikasi.</p>
+        <ul>
+          <li><span><Ic n="receipt" size={18} /></span>Tagihan bulanan otomatis &amp; siap cetak</li>
+          <li><span><Ic n="layers" size={18} /></span>Rekap simpanan pokok, wajib, hari raya, manasuka</li>
+          <li><span><Ic n="shield" size={18} /></span>Anggota melihat data sendiri dengan aman</li>
+        </ul>
+      </section>
+      <section className="formside"><div className="card">
+        <h1 style={{ fontSize: 24 }}>{tab === 'masuk' ? 'Selamat datang' : 'Aktivasi akun anggota'}</h1>
+        <div className="sub">{tab === 'masuk' ? 'Masuk untuk melanjutkan ke aplikasi' : 'Gunakan kode aktivasi dari pengurus koperasi'}</div>
+        <div className="tabs"><button className={tab === 'masuk' ? 'on' : ''} onClick={() => { setTab('masuk'); setErr(null) }}>Masuk</button>
+          <button className={tab === 'aktif' ? 'on' : ''} onClick={() => { setTab('aktif'); setErr(null) }}>Aktivasi Anggota</button></div>
+        <form onSubmit={tab === 'masuk' ? masuk : aktivasi} className="grid">
+          <div><label>{tab === 'masuk' ? 'No. Anggota (atau email admin)' : 'No. Anggota'}</label><input value={f.id} onChange={set('id')} required autoFocus /></div>
+          {tab === 'aktif' && <div><label>Kode Aktivasi (dari pengurus)</label><input value={f.kode} onChange={set('kode')} required /></div>}
+          <div><label>{tab === 'aktif' ? 'Buat Kata Sandi' : 'Kata Sandi'}</label><input type="password" value={f.pw} onChange={set('pw')} required /></div>
+          <Err e={err} />{msg && <div className="okm">{msg}</div>}
+          <button className="btn pri" style={{ padding: '11px 14px', fontSize: 15 }} disabled={busy}>{busy ? 'Memproses…' : tab === 'masuk' ? 'Masuk' : 'Aktifkan Akun'}</button>
+        </form>
+      </div></section>
+    </div>
   )
 }

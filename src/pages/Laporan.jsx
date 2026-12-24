@@ -7,12 +7,16 @@ import { unduhExcel } from '../lib/excel'
 import { rp, periodeLabel, tanggalLabel, terbilang } from '../lib/format'
 import { sum, sisaKali } from '../lib/hitung'
 import { Err, Loading } from '../ui'
+import Ic from '../icons'
 
 const S = (ms, k) => sum(ms, (m) => m.item[k])
 const L = (ms, j, f) => sum(ms.flatMap((m) => m.pinj).filter((p) => p.jenis === j), (p) => p[f])
 const baris = (m) => Array.from({ length: Math.max(1, m.pinj.length) }, (_, i) => ({ m, p: m.pinj[i], first: i === 0 }))
 
 const tag = (m, st) => (!st && m.a.status_pegawai === 'PPPK' ? ' (PPPK)' : '')
+// Lebar 19 kolom bersama untuk tabel tagihan & tabel sisa piutang (dibuat sama persis agar garis kolomnya lurus)
+const LEBAR = [3.2, 15, 5.6, 5.6, 6.4, 4.8, 7.4, 5.6, 5.6, 2.6, 2.6, 7.4, 5.6, 5.6, 2.6, 2.6, 5, 5, 7.6]
+const Cols = () => { const t = LEBAR.reduce((a, b) => a + b, 0); return <colgroup>{LEBAR.map((w, i) => <col key={i} style={{ width: (w / t * 100) + '%' }} />)}</colgroup> }
 export function TagihanKelompok({ d, cfg, st }) {
   const J = ['USP1', 'USP2', 'ISIDENTIL']
   return d.groups.map((g, gi) => {
@@ -21,7 +25,7 @@ export function TagihanKelompok({ d, cfg, st }) {
       <div style={{ textAlign: 'right' }}><b>NO. {gi + 1}</b></div>
       <Kop judul={`Form Tagihan Per Kelompok${st ? ' ' + st : ''}`} sub={`Bulan : ${periodeLabel(d.tagihan.periode)}`} />
       <div><b>Kelompok Kerja : {g.k.nama}</b></div>
-      <table className="rpt"><thead>
+      <table className="rpt fix"><Cols /><thead>
         <tr><th rowSpan={3}>NO.</th><th rowSpan={3}>Nama Anggota</th><th colSpan={4}>SIMPANAN</th><th colSpan={5}>USP I</th><th colSpan={5}>USP II</th><th colSpan={2}>Isidentil</th><th rowSpan={3}>Total</th></tr>
         <tr><th rowSpan={2}>Pokok</th><th rowSpan={2}>Wajib</th><th rowSpan={2}>Hari Raya</th><th rowSpan={2}>Suka</th>
           {[0, 1].map((i) => <React.Fragment key={i}><th rowSpan={2}>Pinjaman</th><th rowSpan={2}>Pokok</th><th rowSpan={2}>Bunga</th><th colSpan={2}>Angsur</th></React.Fragment>)}<th rowSpan={2}>Pokok</th><th rowSpan={2}>Bunga</th></tr>
@@ -38,15 +42,19 @@ export function TagihanKelompok({ d, cfg, st }) {
           {['USP1', 'USP2'].map((j) => <React.Fragment key={j}><td className="n">{rp(sum(g.members.flatMap((m) => m.pinj).filter((p) => p.jenis === j), (p) => p.master.plafon))}</td><td className="n">{rp(L(g.members, j, 'pokok'))}</td><td className="n">{rp(L(g.members, j, 'bunga'))}</td><td /><td /></React.Fragment>)}
           <td className="n">{rp(L(g.members, 'ISIDENTIL', 'pokok'))}</td><td className="n">{rp(L(g.members, 'ISIDENTIL', 'bunga'))}</td><td className="n">{rp(g.total)}</td></tr></tfoot></table>
       <div style={{ margin: '10px 0 4px' }}><b>SISA PIUTANG :</b></div>
-      <table className="rpt"><thead><tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama Anggota</th><th colSpan={3}>USP I</th><th colSpan={3}>USP II</th><th colSpan={3}>ISIDENTIL</th><th rowSpan={2}>JUMLAH PIUTANG</th></tr>
-        <tr>{[0, 1, 2].map((i) => <React.Fragment key={i}><th>Pokok</th><th>Sisa</th><th>Jumlah</th></React.Fragment>)}</tr></thead>
+      <table className="rpt fix"><Cols /><thead>
+        <tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama Anggota</th><th rowSpan={2} colSpan={4}>JUMLAH PIUTANG</th><th colSpan={5}>USP I</th><th colSpan={5}>USP II</th><th colSpan={3}>ISIDENTIL</th></tr>
+        <tr>{J.map((j, i) => <React.Fragment key={j}><th>Pokok</th><th>Sisa</th><th colSpan={i < 2 ? 3 : 1}>Jumlah</th></React.Fragment>)}</tr></thead>
         <tbody>{rows.map(({ m, p, first }, i) => { const jml = p ? p.pokok * sisaKali(p.master, p.ke) : 0
           return (<tr key={i}><td className="c">{first ? g.members.indexOf(m) + 1 : ''}</td><td>{first ? m.a.nama + tag(m, st) : ''}</td>
-            {J.map((j) => p?.jenis === j ? <React.Fragment key={j}><td className="n">{rp(p.pokok)}</td><td className="c">{sisaKali(p.master, p.ke)}</td><td className="n">{rp(jml)}</td></React.Fragment> : <React.Fragment key={j}><td /><td /><td /></React.Fragment>)}
-            <td className="n">{p ? rp(jml) : ''}</td></tr>) })}</tbody>
-        <tfoot><tr><td colSpan={2} className="c">Jumlah Total :</td>{J.map((j) => { const ps = g.members.flatMap((m) => m.pinj).filter((p) => p.jenis === j)
-          return <React.Fragment key={j}><td className="n">{rp(sum(ps, (p) => p.pokok))}</td><td /><td className="n">{rp(sum(ps, (p) => p.pokok * sisaKali(p.master, p.ke)))}</td></React.Fragment> })}
-          <td className="n">{rp(sum(g.members.flatMap((m) => m.pinj), (p) => p.pokok * sisaKali(p.master, p.ke)))}</td></tr></tfoot></table>
+            <td colSpan={4} className="n">{p ? rp(jml) : ''}</td>
+            {J.map((j, k) => p?.jenis === j
+              ? <React.Fragment key={j}><td className="n">{rp(p.pokok)}</td><td className="c">{sisaKali(p.master, p.ke)}</td><td colSpan={k < 2 ? 3 : 1} className="n">{rp(jml)}</td></React.Fragment>
+              : <React.Fragment key={j}><td /><td /><td colSpan={k < 2 ? 3 : 1} /></React.Fragment>)}</tr>) })}</tbody>
+        <tfoot><tr><td colSpan={2} className="c">Jumlah Total :</td>
+          <td colSpan={4} className="n">{rp(sum(g.members.flatMap((m) => m.pinj), (p) => p.pokok * sisaKali(p.master, p.ke)))}</td>
+          {J.map((j, k) => { const ps = g.members.flatMap((m) => m.pinj).filter((p) => p.jenis === j)
+            return <React.Fragment key={j}><td className="n">{rp(sum(ps, (p) => p.pokok))}</td><td /><td colSpan={k < 2 ? 3 : 1} className="n">{rp(sum(ps, (p) => p.pokok * sisaKali(p.master, p.ke)))}</td></React.Fragment> })}</tr></tfoot></table>
       <div className="terb">JUMLAH TAGIHAN = Rp {rp(g.total)}</div><Sg cfg={cfg} tgl={d.tagihan.tanggal_cetak} />
     </div>)
   })
@@ -102,8 +110,8 @@ export default function Laporan() {
   return (<>
     <style>{`@media print{@page{size:${size};margin:8mm}}`}</style>
     <div className="top noprint"><div><h1>Cetak Laporan</h1><div className="sub">Pratinjau sama dengan hasil cetak. Untuk PDF: klik Cetak lalu pilih “Simpan sebagai PDF”. Untuk Excel: klik Unduh Excel.</div></div>
-      <div className="row fit"><button className="btn" disabled={!d} onClick={() => unduhExcel(ref.current, nama, { kertas, sheetName: NAMA_LAP[jenis] })}>📗 Unduh Excel</button>
-        <button className="btn pri" onClick={() => window.print()} disabled={!d}>🖨️ Cetak / PDF</button></div></div>
+      <div className="row fit"><button className="btn xls" disabled={!d} onClick={() => unduhExcel(ref.current, nama, { kertas, sheetName: NAMA_LAP[jenis] })}><Ic n="sheet" size={16} />Unduh Excel</button>
+        <button className="btn pri" onClick={() => window.print()} disabled={!d}><Ic n="printer" size={16} />Cetak / PDF</button></div></div>
     <Err e={err} />
     <div className="card row noprint" style={{ marginBottom: 14 }}>
       <div><label>Periode</label><select value={id} onChange={(e) => setId(e.target.value)}>{ps.map((p) => <option key={p.id} value={p.id}>{periodeLabel(p.periode)} ({p.status})</option>)}</select></div>
