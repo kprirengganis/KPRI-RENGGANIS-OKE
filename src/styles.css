@@ -176,3 +176,11 @@ table.rpt{border-collapse:collapse;width:100%}.rpt th,.rpt td{border:1px solid #
 
 .potgrid{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}.pot.lama{background:#fff}.pot.lama .pt{background:linear-gradient(135deg,#475569,#64748b);box-shadow:0 12px 24px -14px #475569}
 .potlist .pr b,.potlist .ps b{white-space:nowrap}
+
+/* ---- v1.6: penarikan simpanan & bukti ---- */
+[data-p="/penarikan"]{--ac:#ec4899;--ac2:#be185d;--acs:#fdf2f8}
+.paper.bukti{max-width:760px;font-size:13px;position:relative;padding:22px 30px}
+.paper.bukti h3{font-size:17px}
+.rpt.kv td{padding:7px 12px}.rpt.kv td.k{width:34%;font-weight:700;background:#f4f6f5}
+.ttd.tiga{margin:8px 10px 0}.ttd.tiga div{min-width:170px}
+.stempel{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%) rotate(-18deg);font-size:54px;font-weight:900;color:rgba(220,38,38,.28);border:6px solid rgba(220,38,38,.28);padding:4px 24px;border-radius:12px;pointer-events:none}

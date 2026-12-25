@@ -71,7 +71,8 @@ export async function loadSimpanan() {
   const ids = fin.data.map((x) => x.id)
   const items = ids.length ? await fetchAll(() => supabase.from('tagihan_item').select('tagihan_id,anggota_id,pokok,wajib,hari_raya,suka')
     .in('tagihan_id', ids).order('tagihan_id').order('anggota_id')) : []
-  return { fin: fin.data, kel: kel.data, ang: ang.data, items }
+  const tarik = await muatPenarikan()
+  return { fin: fin.data, kel: kel.data, ang: ang.data, items, tarik }
 }
 
 // Laporan hanya memuat anggota yang aktif (atau yang memang punya tagihan pada periode itu, agar total tidak berubah).
@@ -82,4 +83,9 @@ export function hanyaAktif(d) {
     return { ...g, members, total: sum(members, (m) => m.total) }
   }).filter((g) => g.members.length)
   return { ...d, groups, total: sum(groups, (g) => g.total) }
+}
+
+// Penarikan simpanan berstatus aktif. Bila tabel belum ada (migrasi belum dijalankan), dianggap kosong agar halaman lain tetap berjalan.
+export async function muatPenarikan() {
+  try { return await fetchAll(() => supabase.from('penarikan').select('*').eq('status', 'aktif').order('id')) } catch { return [] }
 }

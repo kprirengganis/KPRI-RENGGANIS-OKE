@@ -4,6 +4,7 @@ import { useAuth } from '../App'
 import { rp, rpf, periodeLabel } from '../lib/format'
 import { sum, sisaKali, pokokAngsuran, bungaAngsuran, POKOK_TARGET } from '../lib/hitung'
 import { Stat, Loading, Err } from '../ui'
+import { muatPenarikan } from '../lib/data'
 
 // Jenis saldo yang dapat ditampilkan (diatur admin di Pengaturan): [label, ikon, warna kartu]
 const JENIS = { pokok: ['Simpanan Pokok', 'coins', 'teal'], wajib: ['Simpanan Wajib', 'shield', 'ind'], hari_raya: ['Simpanan Hari Raya', 'calendar', 'amb'], suka: ['Simpanan Manasuka', 'layers', 'pink'] }
@@ -65,19 +66,20 @@ export default function Portal() {
         supabase.from('tagihan_pinjaman').select('*').eq('anggota_id', profile.anggota_id),
         supabase.from('tagihan').select('*').eq('status', 'final').order('periode', { ascending: false })])
       for (const r of [a, pj, it, tp, t]) if (r.error) throw r.error
+      const tarik = await muatPenarikan()   // RLS: hanya milik anggota ini
       const rp2 = await supabase.rpc('potongan_saya', { p_jumlah: 2 })
       const pot = !rp2.error && Array.isArray(rp2.data) ? normal(rp2.data) : potonganDariLokal({ it: it.data, tp: tp.data, pj: pj.data, t: t.data })
-      setD({ a: a.data, pj: pj.data, it: it.data, tp: tp.data, t: t.data, pot })
+      setD({ a: a.data, pj: pj.data, it: it.data, tp: tp.data, t: t.data, pot, tarik })
     } catch (e) { setErr(e) }
   })() }, [profile.anggota_id])
 
   if (!profile.anggota_id) return <div className="card"><h1>Akun belum terhubung</h1><p>Akun Anda belum ditautkan ke data anggota. Hubungi pengurus koperasi untuk mendapatkan kode aktivasi.</p></div>
   if (err) return <Err e={err} />
   if (!d) return <Loading />
-  const { a, pj, it, tp, t, pot } = d
+  const { a, pj, it, tp, t, pot, tarik } = d
   const target = Number(cfg.pokok_total) || POKOK_TARGET
   const tampil = (cfg.simpanan_tampil ?? Object.keys(JENIS).join(',')).split(',').filter((k) => JENIS[k])
-  const saldo = (k) => (Number(a['saldo_awal_' + k]) || 0) + sum(it, (x) => x[k])
+  const saldo = (k) => (Number(a['saldo_awal_' + k]) || 0) + sum(it, (x) => x[k]) - sum(tarik.filter((w) => w.jenis === k), (w) => w.jumlah)
   const aktif = pj.filter((p) => p.status === 'aktif')
   const riwayat = t.map((x) => { const i = it.find((y) => y.tagihan_id === x.id); const l = tp.filter((y) => y.tagihan_id === x.id)
     const simp = sum(SIMP, (k) => i?.[k]); const ang = sum(l, (y) => y.pokok + y.bunga)
@@ -89,7 +91,7 @@ export default function Portal() {
     {tampil.length > 0 && <><h2>Saldo Simpanan</h2>
       <div className="grid g4">
         {tampil.map((k) => <Stat key={k} l={JENIS[k][0]} v={rpf(saldo(k))} icon={JENIS[k][1]} c={JENIS[k][2]} />)}
-        {tampil.length > 1 && <Stat l="Total Simpanan" v={rpf(sum(tampil, saldo))} d="Saldo awal + setoran tagihan final" icon="trend" c="emr" />}
+        {tampil.length > 1 && <Stat l="Total Simpanan" v={rpf(sum(tampil, saldo))} d="Saldo awal + setoran final − penarikan" icon="trend" c="emr" />}
       </div></>}
 
     <h2 style={{ marginTop: 22 }}>Rincian Potongan Tagihan</h2>
@@ -108,6 +110,10 @@ export default function Portal() {
         <div className="sub">Angsuran ke-{p.angsuran_ke_terakhir} dari {p.tenor} • sisa {sisaKali(p)}x</div>
         <div style={{ marginTop: 8 }}>Angsuran/bulan: <b>{rpf(pokokAngsuran(p) + bungaAngsuran(p))}</b> <span className="sub">(pokok {rp(pokokAngsuran(p))} + bunga {rp(bungaAngsuran(p))})</span></div>
         <div>Sisa pokok: <b>{rpf(pokokAngsuran(p) * sisaKali(p))}</b></div></div>))}</div>}
+
+    {tarik.length > 0 && <><h2 style={{ marginTop: 22 }}>Riwayat Penarikan Simpanan</h2>
+      <div className="tw"><table className="t"><thead><tr><th>Tanggal</th><th>Jenis</th><th className="r">Jumlah</th><th className="r">Saldo Setelahnya</th><th>Keterangan</th></tr></thead>
+        <tbody>{[...tarik].sort((x, y) => String(y.tanggal).localeCompare(String(x.tanggal))).map((w) => <tr key={w.id}><td>{new Date(w.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</td><td>{LABEL[w.jenis]}</td><td className="r"><b>{rp(w.jumlah)}</b></td><td className="r">{w.saldo_setelah == null ? '-' : rp(w.saldo_setelah)}</td><td className="sub">{w.catatan || '-'}</td></tr>)}</tbody></table></div></>}
 
     <h2 style={{ marginTop: 22 }}>Riwayat Tagihan</h2>
     <div className="tw"><table className="t"><thead><tr><th>Periode</th><th className="r">Simpanan</th><th className="r">Angsuran</th><th className="r">Total Tagihan</th></tr></thead>

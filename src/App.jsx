@@ -10,6 +10,7 @@ import Pinjaman from './pages/Pinjaman'
 import Tagihan from './pages/Tagihan'
 import Laporan from './pages/Laporan'
 import Simpanan from './pages/Simpanan'
+import Penarikan from './pages/Penarikan'
 import Pengaturan from './pages/Pengaturan'
 import PengaturanAnggota from './pages/PengaturanAnggota'
 import Portal from './pages/Portal'
@@ -20,7 +21,7 @@ export const useAuth = () => useContext(Ctx)
 const MENU_ADMIN = [
   ['Utama', [['/', 'home', 'Dashboard', '#2dd4bf']]],
   ['Data Master', [['/anggota', 'users', 'Anggota', '#818cf8'], ['/kelompok', 'building', 'Kelompok Kerja', '#38bdf8'], ['/pinjaman', 'wallet', 'Pinjaman', '#fbbf24']]],
-  ['Transaksi', [['/tagihan', 'receipt', 'Tagihan Bulanan', '#fb7185'], ['/simpanan', 'layers', 'Simpanan', '#34d399']]],
+  ['Transaksi', [['/tagihan', 'receipt', 'Tagihan Bulanan', '#fb7185'], ['/simpanan', 'layers', 'Simpanan', '#34d399'], ['/penarikan', 'coins', 'Penarikan Simpanan', '#f472b6']]],
   ['Laporan', [['/laporan', 'printer', 'Cetak Laporan', '#a78bfa']]],
   ['Sistem', [['/pengaturan', 'sliders', 'Pengaturan', '#94a3b8']]],
 ]
@@ -93,7 +94,7 @@ export default function App() {
               {admin ? (<>
                 <Route path="/" element={<Dashboard />} /><Route path="/anggota" element={<Anggota />} />
                 <Route path="/kelompok" element={<Kelompok />} /><Route path="/pinjaman" element={<Pinjaman />} />
-                <Route path="/tagihan" element={<Tagihan />} /><Route path="/simpanan" element={<Simpanan />} /><Route path="/laporan" element={<Laporan />} />
+                <Route path="/tagihan" element={<Tagihan />} /><Route path="/simpanan" element={<Simpanan />} /><Route path="/penarikan" element={<Penarikan />} /><Route path="/laporan" element={<Laporan />} />
                 <Route path="/pengaturan" element={<Pengaturan />} />
               </>) : <><Route path="/" element={<Portal />} /><Route path="/pengaturan" element={<PengaturanAnggota />} /></>}
               <Route path="*" element={<Navigate to="/" />} />

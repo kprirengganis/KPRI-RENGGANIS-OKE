@@ -21,8 +21,8 @@ export function hitungSimpanan({ data, tahun, dari, sampai, st }) {
   const idx = {}
   data.ang.forEach((a) => {
     if (st && a.status_pegawai !== st) return
-    const x = { a, kelompok: namaKel[a.kelompok_id] || '-', sebelum: {}, bulan: {}, setor: {}, akhir: {} }
-    KEYS.forEach((k) => { x.sebelum[k] = Number(a['saldo_awal_' + k]) || 0; x.bulan[k] = Array(12).fill(0); x.setor[k] = 0 })
+    const x = { a, kelompok: namaKel[a.kelompok_id] || '-', sebelum: {}, bulan: {}, setor: {}, tarik: {}, akhir: {} }
+    KEYS.forEach((k) => { x.sebelum[k] = Number(a['saldo_awal_' + k]) || 0; x.bulan[k] = Array(12).fill(0); x.setor[k] = 0; x.tarik[k] = 0 })
     idx[a.id] = x
   })
   data.items.forEach((it) => {
@@ -33,7 +33,14 @@ export function hitungSimpanan({ data, tahun, dari, sampai, st }) {
       else if (p <= akhir) { x.bulan[k][Number(p.slice(5, 7)) - 1] += v; x.setor[k] += v }
     })
   })
-  return Object.values(idx).map((x) => { KEYS.forEach((k) => (x.akhir[k] = x.sebelum[k] + x.setor[k])); return x })
+  ;(data.tarik || []).forEach((w) => {   // penarikan: sebelum periode mengurangi saldo awal; dalam periode tampil di kolom Penarikan
+    const x = idx[w.anggota_id]; if (!x || !x.tarik) return
+    const k = w.jenis, jml = Number(w.jumlah) || 0, p = String(w.tanggal).slice(0, 10)
+    if (!(k in x.tarik)) return
+    if (p < mulai) x.sebelum[k] -= jml
+    else if (p <= akhir) x.tarik[k] += jml
+  })
+  return Object.values(idx).map((x) => { KEYS.forEach((k) => (x.akhir[k] = x.sebelum[k] + x.setor[k] - x.tarik[k])); return x })
     .filter((x) => x.a.aktif || KEYS.some((k) => x.akhir[k] > 0))
     .sort((p, q) => (urutKel[p.a.kelompok_id] ?? 999) - (urutKel[q.a.kelompok_id] ?? 999) || p.a.id - q.a.id)
 }
@@ -49,12 +56,12 @@ export function SimpananReport({ rows, jenis, tahun, dari, sampai, st, cfg, tgl 
     return (<div className="paper">
       <Kop judul={judul} sub={sub} />
       <table className="rpt"><thead>
-        <tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama Anggota</th><th rowSpan={2}>Kelompok</th><th rowSpan={2}>Status</th><th colSpan={5}>SETORAN PERIODE</th><th colSpan={5}>SALDO AKHIR PERIODE</th></tr>
+        <tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama Anggota</th><th rowSpan={2}>Kelompok</th><th rowSpan={2}>Status</th><th colSpan={5}>SETORAN PERIODE</th><th rowSpan={2}>PENARIKAN</th><th colSpan={5}>SALDO AKHIR PERIODE</th></tr>
         <tr>{['Pokok', 'Wajib', 'Hari Raya', 'Manasuka', 'Jumlah', 'Pokok', 'Wajib', 'Hari Raya', 'Manasuka', 'Jumlah'].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
         <tbody>{rows.map((x, i) => (<tr key={x.a.id}><td className="c">{i + 1}</td><td>{x.a.nama}</td><td>{x.kelompok}</td><td className="c">{x.a.status_pegawai}</td>
-          {KEYS.map((k) => <td key={k} className="n">{N(x.setor[k])}</td>)}<td className="n">{rp(sum(KEYS, (k) => x.setor[k]))}</td>
+          {KEYS.map((k) => <td key={k} className="n">{N(x.setor[k])}</td>)}<td className="n">{rp(sum(KEYS, (k) => x.setor[k]))}</td><td className="n">{N(sum(KEYS, (k) => x.tarik[k]))}</td>
           {KEYS.map((k) => <td key={'a' + k} className="n">{N(x.akhir[k])}</td>)}<td className="n">{rp(sum(KEYS, (k) => x.akhir[k]))}</td></tr>))}</tbody>
-        <tfoot><tr><td colSpan={4} className="c">Jumlah Total :</td>{KEYS.map((k) => <td key={k} className="n">{rp(tot((x) => x.setor[k]))}</td>)}<td className="n">{rp(tot((x) => sum(KEYS, (k) => x.setor[k])))}</td>
+        <tfoot><tr><td colSpan={4} className="c">Jumlah Total :</td>{KEYS.map((k) => <td key={k} className="n">{rp(tot((x) => x.setor[k]))}</td>)}<td className="n">{rp(tot((x) => sum(KEYS, (k) => x.setor[k])))}</td><td className="n">{rp(tot((x) => sum(KEYS, (k) => x.tarik[k])))}</td>
           {KEYS.map((k) => <td key={'a' + k} className="n">{rp(tot((x) => x.akhir[k]))}</td>)}<td className="n">{rp(tot((x) => sum(KEYS, (k) => x.akhir[k])))}</td></tr></tfoot></table>
       <Terb total={tot((x) => sum(KEYS, (k) => x.akhir[k]))} label="Total Saldo Simpanan" /><Sg cfg={cfg} tgl={tgl} />
     </div>)
@@ -63,12 +70,12 @@ export function SimpananReport({ rows, jenis, tahun, dari, sampai, st, cfg, tgl 
   return (<div className="paper">
     <Kop judul={judul} sub={sub} />
     <table className="rpt"><thead>
-      <tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama Anggota</th><th rowSpan={2}>Kelompok</th><th rowSpan={2}>Status</th><th rowSpan={2}>Saldo Awal Periode</th><th colSpan={bulan.length}>SETORAN PER BULAN {tahun}</th><th rowSpan={2}>Jumlah Setoran</th><th rowSpan={2}>Saldo Akhir</th></tr>
+      <tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama Anggota</th><th rowSpan={2}>Kelompok</th><th rowSpan={2}>Status</th><th rowSpan={2}>Saldo Awal Periode</th><th colSpan={bulan.length}>SETORAN PER BULAN {tahun}</th><th rowSpan={2}>Jumlah Setoran</th><th rowSpan={2}>Penarikan</th><th rowSpan={2}>Saldo Akhir</th></tr>
       <tr>{bulan.map((b) => <th key={b}>{BULAN[b - 1].slice(0, 3)}</th>)}</tr></thead>
       <tbody>{rows.map((x, i) => (<tr key={x.a.id}><td className="c">{i + 1}</td><td>{x.a.nama}</td><td>{x.kelompok}</td><td className="c">{x.a.status_pegawai}</td><td className="n">{rp(x.sebelum[jenis])}</td>
-        {bulan.map((b) => <td key={b} className="n">{N(x.bulan[jenis][b - 1])}</td>)}<td className="n">{rp(x.setor[jenis])}</td><td className="n">{rp(x.akhir[jenis])}</td></tr>))}</tbody>
+        {bulan.map((b) => <td key={b} className="n">{N(x.bulan[jenis][b - 1])}</td>)}<td className="n">{rp(x.setor[jenis])}</td><td className="n">{N(x.tarik[jenis])}</td><td className="n">{rp(x.akhir[jenis])}</td></tr>))}</tbody>
       <tfoot><tr><td colSpan={4} className="c">Jumlah Total :</td><td className="n">{rp(tot((x) => x.sebelum[jenis]))}</td>
-        {bulan.map((b) => <td key={b} className="n">{rp(tot((x) => x.bulan[jenis][b - 1]))}</td>)}<td className="n">{rp(tot((x) => x.setor[jenis]))}</td><td className="n">{rp(tot((x) => x.akhir[jenis]))}</td></tr></tfoot></table>
+        {bulan.map((b) => <td key={b} className="n">{rp(tot((x) => x.bulan[jenis][b - 1]))}</td>)}<td className="n">{rp(tot((x) => x.setor[jenis]))}</td><td className="n">{rp(tot((x) => x.tarik[jenis]))}</td><td className="n">{rp(tot((x) => x.akhir[jenis]))}</td></tr></tfoot></table>
     <Terb total={tot((x) => x.akhir[jenis])} label={`Total Saldo ${JENIS[jenis]}`} /><Sg cfg={cfg} tgl={tgl} />
   </div>)
 }
@@ -89,7 +96,7 @@ export default function Simpanan() {
   if (!data) return <Loading />
   return (<>
     <style>{`@media print{@page{size:${size};margin:8mm}}`}</style>
-    <div className="top noprint"><div><h1>Rekap Simpanan</h1><div className="sub">Total simpanan seluruh anggota dari tagihan yang sudah final, ditambah saldo awal</div></div>
+    <div className="top noprint"><div><h1>Rekap Simpanan</h1><div className="sub">Saldo awal + setoran tagihan final − penarikan, untuk seluruh anggota</div></div>
       <div className="row fit"><button className="btn xls" onClick={() => unduhExcel(ref.current, nama, { kertas, sheetName: 'Simpanan' })}><Ic n="sheet" size={16} />Unduh Excel</button>
         <button className="btn pri" onClick={() => window.print()}><Ic n="printer" size={16} />Cetak / PDF</button></div></div>
     <div className="card row noprint" style={{ marginBottom: 14 }}>
