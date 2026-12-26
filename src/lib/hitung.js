@@ -18,3 +18,17 @@ export const sisaPokok = (a, terbayar = 0, target = POKOK_TARGET) => Math.max(0,
 // Nominal pokok yang ditagih bulan ini: sebesar cicilan, tetapi tidak melebihi sisa; 0 jika tidak ditagih / sudah lunas
 export const pokokBulanIni = (a, terbayar = 0, target = POKOK_TARGET) =>
   a.pokok_tenor ? Math.min(pokokCicilan(a, target), sisaPokok(a, terbayar, target)) : 0
+
+// ---- SWP (Simpanan Wajib Pinjam): persen dari plafon, dikenakan sekali pada pinjaman baru ----
+export const SWP_PERSEN = 2.5
+export const swpNominal = (plafon, persen = SWP_PERSEN) => Math.round((Number(plafon) || 0) * (Number(persen) || 0) / 100)
+const akhirBulan = (periode) => { const d = new Date(periode + 'T00:00:00'); const a = new Date(d.getFullYear(), d.getMonth() + 1, 0); return `${a.getFullYear()}-${String(a.getMonth() + 1).padStart(2, '0')}-${String(a.getDate()).padStart(2, '0')}` }
+// Pinjaman yang sudah mulai pada periode itu (tanggal mulai kosong dianggap sudah mulai)
+export const sudahMulai = (p, periode) => !p.tgl_mulai || String(p.tgl_mulai).slice(0, 10) <= akhirBulan(periode)
+// SWP yang jatuh tempo ditagih pada tagihan periode ini: pinjaman aktif, SWP > 0, belum pernah ditagih
+export function swpJatuhTempo(pinjaman, periode, anggotaIds) {
+  const due = pinjaman.filter((p) => p.status === 'aktif' && Number(p.swp_nominal) > 0 && !p.swp_tagihan_id && sudahMulai(p, periode) && (!anggotaIds || anggotaIds.has(p.anggota_id)))
+  const perAnggota = {}
+  due.forEach((p) => { perAnggota[p.anggota_id] = (perAnggota[p.anggota_id] || 0) + Number(p.swp_nominal) })
+  return { due, perAnggota }
+}

@@ -69,7 +69,7 @@ export async function loadSimpanan() {
   ])
   for (const r of [fin, kel, ang]) if (r.error) throw r.error
   const ids = fin.data.map((x) => x.id)
-  const items = ids.length ? await fetchAll(() => supabase.from('tagihan_item').select('tagihan_id,anggota_id,pokok,wajib,hari_raya,suka')
+  const items = ids.length ? await fetchAll(() => supabase.from('tagihan_item').select('tagihan_id,anggota_id,pokok,wajib,hari_raya,suka,swp')
     .in('tagihan_id', ids).order('tagihan_id').order('anggota_id')) : []
   const tarik = await muatPenarikan()
   return { fin: fin.data, kel: kel.data, ang: ang.data, items, tarik }
@@ -88,4 +88,14 @@ export function hanyaAktif(d) {
 // Penarikan simpanan berstatus aktif. Bila tabel belum ada (migrasi belum dijalankan), dianggap kosong agar halaman lain tetap berjalan.
 export async function muatPenarikan() {
   try { return await fetchAll(() => supabase.from('penarikan').select('*').eq('status', 'aktif').order('id')) } catch { return [] }
+}
+
+// Saring tagihan menurut jenis pinjaman ('' = semua). Simpanan tetap tampil; hanya angsuran pinjaman yang disaring.
+export function filterJenis(d, j) {
+  if (!j) return d
+  const groups = d.groups.map((g) => {
+    const members = g.members.map((m) => { const pinj = m.pinj.filter((p) => p.jenis === j); return { ...m, pinj, total: totalAnggota(m.item, pinj) } })
+    return { ...g, members, total: sum(members, (m) => m.total) }
+  })
+  return { ...d, groups, total: sum(groups, (g) => g.total) }
 }

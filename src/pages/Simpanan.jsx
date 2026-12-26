@@ -8,7 +8,7 @@ import Kop, { Sg, Terb } from '../Kop'
 import { Err, Loading } from '../ui'
 import Ic from '../icons'
 
-export const JENIS = { pokok: 'Simpanan Pokok', wajib: 'Simpanan Wajib', hari_raya: 'Simpanan Hari Raya', suka: 'Simpanan Manasuka' }
+export const JENIS = { pokok: 'Simpanan Pokok', wajib: 'Simpanan Wajib', hari_raya: 'Simpanan Hari Raya', suka: 'Simpanan Manasuka', swp: 'Simpanan Wajib Pinjam (SWP)' }
 const KEYS = Object.keys(JENIS)
 const pad = (n) => String(n).padStart(2, '0')
 const isoHariIni = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
@@ -56,8 +56,8 @@ export function SimpananReport({ rows, jenis, tahun, dari, sampai, st, cfg, tgl 
     return (<div className="paper">
       <Kop judul={judul} sub={sub} />
       <table className="rpt"><thead>
-        <tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama Anggota</th><th rowSpan={2}>Kelompok</th><th rowSpan={2}>Status</th><th colSpan={5}>SETORAN PERIODE</th><th rowSpan={2}>PENARIKAN</th><th colSpan={5}>SALDO AKHIR PERIODE</th></tr>
-        <tr>{['Pokok', 'Wajib', 'Hari Raya', 'Manasuka', 'Jumlah', 'Pokok', 'Wajib', 'Hari Raya', 'Manasuka', 'Jumlah'].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+        <tr><th rowSpan={2}>No</th><th rowSpan={2}>Nama Anggota</th><th rowSpan={2}>Kelompok</th><th rowSpan={2}>Status</th><th colSpan={6}>SETORAN PERIODE</th><th rowSpan={2}>PENARIKAN</th><th colSpan={6}>SALDO AKHIR PERIODE</th></tr>
+        <tr>{['Pokok', 'Wajib', 'Hari Raya', 'Manasuka', 'SWP', 'Jumlah', 'Pokok', 'Wajib', 'Hari Raya', 'Manasuka', 'SWP', 'Jumlah'].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
         <tbody>{rows.map((x, i) => (<tr key={x.a.id}><td className="c">{i + 1}</td><td>{x.a.nama}</td><td>{x.kelompok}</td><td className="c">{x.a.status_pegawai}</td>
           {KEYS.map((k) => <td key={k} className="n">{N(x.setor[k])}</td>)}<td className="n">{rp(sum(KEYS, (k) => x.setor[k]))}</td><td className="n">{N(sum(KEYS, (k) => x.tarik[k]))}</td>
           {KEYS.map((k) => <td key={'a' + k} className="n">{N(x.akhir[k])}</td>)}<td className="n">{rp(sum(KEYS, (k) => x.akhir[k]))}</td></tr>))}</tbody>

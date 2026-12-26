@@ -9,8 +9,8 @@ import Ic from '../icons'
 
 const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const KOSONG = () => ({ no_anggota: '', nama: '', kelompok_id: '', aktif: true, status_pegawai: 'PNS', tgl_masuk: hariIni(), pokok_tenor: '10',
-  wajib: 0, hari_raya: 0, suka: 0, saldo_awal_pokok: 0, saldo_awal_wajib: 0, saldo_awal_hari_raya: 0, saldo_awal_suka: 0 })
-const NUM = ['wajib', 'hari_raya', 'suka', 'saldo_awal_pokok', 'saldo_awal_wajib', 'saldo_awal_hari_raya', 'saldo_awal_suka']
+  wajib: 0, hari_raya: 0, suka: 0, saldo_awal_pokok: 0, saldo_awal_wajib: 0, saldo_awal_hari_raya: 0, saldo_awal_suka: 0, saldo_awal_swp: 0 })
+const NUM = ['wajib', 'hari_raya', 'suka', 'saldo_awal_pokok', 'saldo_awal_wajib', 'saldo_awal_hari_raya', 'saldo_awal_suka', 'saldo_awal_swp']
 
 export default function Anggota() {
   const { cfg } = useAuth(); const target = Number(cfg.pokok_total) || POKOK_TARGET
@@ -104,7 +104,7 @@ export default function Anggota() {
         <div className="full"><b>Setoran rutin per bulan</b></div>
         {['wajib', 'hari_raya', 'suka'].map((k) => <Field key={k} label={k === 'suka' ? 'manasuka' : k.replace('_', ' ')}><input type="number" value={m[k]} onChange={set(k)} /></Field>)}
         <div className="full"><b>Saldo awal simpanan</b> <span className="sub">(jumlah yang sudah terkumpul sebelum memakai aplikasi; anggota lama isi saldo pokoknya di sini)</span></div>
-        {['pokok', 'wajib', 'hari_raya', 'suka'].map((k) => <Field key={k} label={`saldo ${k === 'suka' ? 'manasuka' : k.replace('_', ' ')}`}><input type="number" value={m['saldo_awal_' + k]} onChange={set('saldo_awal_' + k)} /></Field>)}
+        {['pokok', 'wajib', 'hari_raya', 'suka', 'swp'].map((k) => <Field key={k} label={`saldo ${k === 'suka' ? 'manasuka' : k === 'swp' ? 'SWP' : k.replace('_', ' ')}`}><input type="number" value={m['saldo_awal_' + k]} onChange={set('saldo_awal_' + k)} /></Field>)}
         <label className="full" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={m.aktif} onChange={set('aktif')} /> Anggota aktif (ikut ditagih)</label>
         <Err e={err} />
         <div className="full"><button className="btn pri">Simpan Data Anggota</button></div></form>

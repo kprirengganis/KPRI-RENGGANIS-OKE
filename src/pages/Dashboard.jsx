@@ -33,7 +33,7 @@ export default function Dashboard() {
     { l: 'Simpanan Pokok', v: sum(ms, (m) => m.item.pokok), c: '#14b8a6' }, { l: 'Simpanan Wajib', v: sum(ms, (m) => m.item.wajib), c: '#6366f1' },
     { l: 'Simpanan Hari Raya', v: sum(ms, (m) => m.item.hari_raya), c: '#f59e0b' }, { l: 'Simpanan Manasuka', v: sum(ms, (m) => m.item.suka), c: '#ec4899' },
     { l: 'Angsuran Pokok', v: sum(lp, (p) => p.pokok), c: '#0ea5e9' }, { l: 'Bunga Pinjaman', v: sum(lp, (p) => p.bunga), c: '#f43f5e' },
-    { l: 'Lainnya', v: sum(ms, (m) => m.item.swp + m.item.kesehatan + m.item.voucher), c: '#94a3b8' }].filter((x) => x.v > 0) : []
+    { l: 'SWP', v: sum(ms, (m) => m.item.swp), c: '#38bdf8' }, { l: 'Lainnya', v: sum(ms, (m) => m.item.kesehatan + m.item.voucher), c: '#94a3b8' }].filter((x) => x.v > 0) : []
   const urut = t ? [...t.groups].sort((a, b) => b.total - a.total) : []
   const maxG = Math.max(1, ...urut.map((g) => g.total))
   const hari = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })

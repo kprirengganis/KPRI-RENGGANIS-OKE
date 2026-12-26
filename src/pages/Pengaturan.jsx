@@ -5,21 +5,26 @@ import { Field, Err } from '../ui'
 import AkunSaya from '../AkunSaya'
 import Ic from '../icons'
 
-const JENIS = [['pokok', 'Simpanan Pokok'], ['wajib', 'Simpanan Wajib'], ['hari_raya', 'Simpanan Hari Raya'], ['suka', 'Simpanan Manasuka']]
+const JENIS = [['pokok', 'Simpanan Pokok'], ['wajib', 'Simpanan Wajib'], ['hari_raya', 'Simpanan Hari Raya'], ['suka', 'Simpanan Manasuka'], ['swp', 'Simpanan Wajib Pinjam (SWP)']]
+const PINJ = [['USP1', 'USP I / RUTIN'], ['USP2', 'USP II / LUAR'], ['ISIDENTIL', 'Isidentil']]
 
 export default function Pengaturan() {
   const { cfg, reload } = useAuth(); const [f, setF] = useState(cfg); const [err, setErr] = useState(null); const [ok, setOk] = useState(false)
   const [tampil, setTampil] = useState((cfg.simpanan_tampil ?? JENIS.map((j) => j[0]).join(',')).split(',').filter(Boolean))
   const [lihat, setLihat] = useState(cfg.lihat_sandi ?? true)
   const [draft, setDraft] = useState(cfg.tampil_draft ?? true)
+  const daftar = (v, d) => (v ?? d).split(',').filter(Boolean)
+  const [swpJ, setSwpJ] = useState(daftar(cfg.swp_jenis, 'USP1,USP2,ISIDENTIL')); const [auto, setAuto] = useState(daftar(cfg.tagihan_auto, 'USP1'))
+  const tog = (arr, setArr, k) => setArr(arr.includes(k) ? arr.filter((x) => x !== k) : [...arr, k])
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const toggle = (k) => setTampil(tampil.includes(k) ? tampil.filter((x) => x !== k) : [...tampil, k])
   const save = async (e) => {
     e.preventDefault(); setOk(false)
     const { error } = await supabase.from('pengaturan').update({
       nama_koperasi: f.nama_koperasi, tempat: f.tempat, ketua: f.ketua, bendahara: f.bendahara, bunga_persen: Number(f.bunga_persen), pokok_total: Number(f.pokok_total) || 500000,
-      simpanan_tampil: JENIS.map((j) => j[0]).filter((k) => tampil.includes(k)).join(','), lihat_sandi: lihat, tampil_draft: draft }).eq('id', 1)
-    if (error) { setErr(error.message.includes('column') ? 'Kolom pengaturan baru belum ada: jalankan migrasi_003_v14.sql di Supabase SQL Editor.' : error); return }
+      simpanan_tampil: JENIS.map((j) => j[0]).filter((k) => tampil.includes(k)).join(','), lihat_sandi: lihat, tampil_draft: draft,
+      swp_persen: Number(f.swp_persen ?? 2.5), swp_jenis: PINJ.map((j) => j[0]).filter((k) => swpJ.includes(k)).join(','), tagihan_auto: PINJ.map((j) => j[0]).filter((k) => auto.includes(k)).join(',') }).eq('id', 1)
+    if (error) { setErr(error.message.includes('column') ? 'Kolom pengaturan baru belum ada: jalankan migrasi_003_v14.sql dan migrasi_006_v17.sql di Supabase SQL Editor.' : error); return }
     if (cfg.lihat_sandi !== false && !lihat) await supabase.from('kredensial').delete().gte('anggota_id', 0)   // fitur dimatikan: hapus catatan kata sandi
     setErr(null); setOk(true); reload()
   }
@@ -34,6 +39,18 @@ export default function Pengaturan() {
         <Field label="Simpanan Pokok anggota baru (Rp)"><input type="number" value={f.pokok_total ?? 500000} onChange={set('pokok_total')} /></Field>
         <Field label="Nama Ketua"><input value={f.ketua || ''} onChange={set('ketua')} /></Field>
         <Field label="Nama Bendahara"><input value={f.bendahara || ''} onChange={set('bendahara')} /></Field>
+      </div>
+      <div className="card">
+        <h2><Ic n="wallet" size={17} /> Pinjaman, SWP, dan Tagihan Otomatis</h2>
+        <div className="f2">
+          <Field label="SWP — Simpanan Wajib Pinjam (% dari plafon)"><input type="number" step="0.01" value={f.swp_persen ?? 2.5} onChange={set('swp_persen')} /></Field>
+          <div className="sub" style={{ alignSelf: 'end' }}>Dikenakan satu kali pada pinjaman baru, ditagih pada tagihan bulanan berikutnya, dan direkap di menu Simpanan.</div>
+          <div className="full"><label>Jenis pinjaman yang dikenai SWP</label>
+            <div className="chips">{PINJ.map(([k, l]) => <label key={k} className={'chip' + (swpJ.includes(k) ? ' on' : '')}><input type="checkbox" checked={swpJ.includes(k)} onChange={() => tog(swpJ, setSwpJ, k)} />{l}</label>)}</div></div>
+          <div className="full"><label>Angsuran yang masuk Tagihan Bulanan otomatis</label>
+            <div className="chips">{PINJ.map(([k, l]) => <label key={k} className={'chip' + (auto.includes(k) ? ' on' : '')}><input type="checkbox" checked={auto.includes(k)} onChange={() => tog(auto, setAuto, k)} />{l}</label>)}</div>
+            <div className="sub" style={{ marginTop: 6 }}>Bawaan: hanya <b>USP I / RUTIN</b>. Angsuran jenis lain tidak ditagih otomatis. SWP pinjaman baru tetap ditagih sesuai pilihan di atas.</div></div>
+        </div>
       </div>
       <div className="card">
         <h2><Ic n="layers" size={17} /> Saldo Simpanan di Dashboard Anggota</h2>

@@ -1,17 +1,17 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
-import { rp, rpf, periodeLabel } from '../lib/format'
+import { rp, rpf, periodeLabel, JENIS_PINJAMAN } from '../lib/format'
 import { sum, sisaKali, pokokAngsuran, bungaAngsuran, POKOK_TARGET } from '../lib/hitung'
 import { Stat, Loading, Err } from '../ui'
 import { muatPenarikan } from '../lib/data'
 
 // Jenis saldo yang dapat ditampilkan (diatur admin di Pengaturan): [label, ikon, warna kartu]
-const JENIS = { pokok: ['Simpanan Pokok', 'coins', 'teal'], wajib: ['Simpanan Wajib', 'shield', 'ind'], hari_raya: ['Simpanan Hari Raya', 'calendar', 'amb'], suka: ['Simpanan Manasuka', 'layers', 'pink'] }
+const JENIS = { pokok: ['Simpanan Pokok', 'coins', 'teal'], wajib: ['Simpanan Wajib', 'shield', 'ind'], hari_raya: ['Simpanan Hari Raya', 'calendar', 'amb'], suka: ['Simpanan Manasuka', 'layers', 'pink'], swp: ['Simpanan Wajib Pinjam (SWP)', 'wallet', 'sky'] }
 const SIMP = ['pokok', 'wajib', 'hari_raya', 'suka', 'swp', 'kesehatan', 'voucher']
-const LABEL = { pokok: 'Simpanan Pokok', wajib: 'Simpanan Wajib', hari_raya: 'Simpanan Hari Raya', suka: 'Simpanan Manasuka', swp: 'SWP', kesehatan: 'Kesehatan', voucher: 'Voucher' }
+const LABEL = { pokok: 'Simpanan Pokok', wajib: 'Simpanan Wajib', hari_raya: 'Simpanan Hari Raya', suka: 'Simpanan Manasuka', swp: 'SWP (Simpanan Wajib Pinjam)', kesehatan: 'Kesehatan', voucher: 'Voucher' }
 const WARNA = { pokok: '#14b8a6', wajib: '#6366f1', hari_raya: '#f59e0b', suka: '#ec4899', swp: '#94a3b8', kesehatan: '#64748b', voucher: '#a8a29e', angsuran: '#0ea5e9', bunga: '#f43f5e' }
-const JL = { USP1: 'USP I', USP2: 'USP II', ISIDENTIL: 'Isidentil' }
+const JL = JENIS_PINJAMAN
 const pad = (n) => String(n).padStart(2, '0')
 
 // Potongan mengikuti TAGIHAN BULANAN yang dibuat admin (bukan kalender): tagihan terbaru dan sebelumnya.
@@ -78,7 +78,7 @@ export default function Portal() {
   if (!d) return <Loading />
   const { a, pj, it, tp, t, pot, tarik } = d
   const target = Number(cfg.pokok_total) || POKOK_TARGET
-  const tampil = (cfg.simpanan_tampil ?? Object.keys(JENIS).join(',')).split(',').filter((k) => JENIS[k])
+  const tampil = (cfg.simpanan_tampil ?? 'pokok,wajib,hari_raya,suka').split(',').filter((k) => JENIS[k])
   const saldo = (k) => (Number(a['saldo_awal_' + k]) || 0) + sum(it, (x) => x[k]) - sum(tarik.filter((w) => w.jenis === k), (w) => w.jumlah)
   const aktif = pj.filter((p) => p.status === 'aktif')
   const riwayat = t.map((x) => { const i = it.find((y) => y.tagihan_id === x.id); const l = tp.filter((y) => y.tagihan_id === x.id)

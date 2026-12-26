@@ -23,3 +23,7 @@ export const terbilang = (n) => {
   const t = say(Math.abs(n)).replace(/\b\w/g, (c) => c.toUpperCase())
   return (n < 0 ? 'Minus ' : '') + t + ' Rupiah'
 }
+
+// Nama jenis pinjaman yang tampil di seluruh aplikasi (kunci di database tetap USP1 / USP2 / ISIDENTIL)
+export const JENIS_PINJAMAN = { USP1: 'USP I / RUTIN', USP2: 'USP II / LUAR', ISIDENTIL: 'Isidentil' }
+export const jenisLabel = (j) => JENIS_PINJAMAN[j] || j
